@@ -78,6 +78,9 @@ lua = H.boot('Game.known = { [1752] = "Sinister Strike", [2098] = "Eviscerate" }
 check('level 1: Sinister Strike', lua.eval('Shown()') == 'SinisterStrike SinisterStrike SinisterStrike SinisterStrike', lua.eval('Shown()'))
 
 # Window, minimap button, report
+lua = start('Combat'); lua.execute('RotationGodMinimapButton:Click() Sim.fontsLoaded = true')
+bad = lua.eval('''(function() local bad = {} for _, f in ipairs(Sim.frames) do local l = f.label if l and f._type == "Button" and l:GetStringWidth() + 8 > f:GetWidth() then bad[#bad + 1] = l:GetText() end end return table.concat(bad, ", ") end)()''')
+check('every button is wide enough for its text', bad == '', bad)
 lua = start('Subtlety', 'Game.bars = { [16511] = { 3 }, [1329549] = { 62 } } Game.keys = { ACTIONBUTTON3 = "3", MULTIACTIONBAR1BUTTON2 = "SHIFT-E" } ')
 check('bar lets clicks through', lua.eval('not RG.bar._clicks'))
 lua.execute('RotationGodMinimapButton:Click()'); check('minimap click opens settings', lua.eval('RotationGodSettings:IsShown() and RG.bar._clicks'))

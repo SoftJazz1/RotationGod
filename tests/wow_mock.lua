@@ -154,6 +154,12 @@ function R:SetAlpha(a) self._alpha = a end
 function R:RegisterUnitEvent(e) self:RegisterEvent(e) end
 function R:GetCenter() local l, b, r, t = Rect(self) if not l then l, b, r, t = 0, 0, 1280, 800 end local k = self:GetEffectiveScale() return (l + r) / 2 / k, (b + t) / 2 / k end
 
+-- As in the game: text has no width yet in the moment its window is made, before the font has loaded.
+local width = R.GetStringWidth
+function R:GetStringWidth() return Sim.fontsLoaded and width(self) or 0 end
+local rect = Rect
+function Rect(r, d) local was = Sim.fontsLoaded Sim.fontsLoaded = true local a, b, c, e = rect(r, d) Sim.fontsLoaded = was return a, b, c, e end
+
 ---------------------------------------------------------------------------------- hidden values
 -- Any sum, comparison, join or use as a key of one is an error, as in the game.
 local box = {}

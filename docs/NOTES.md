@@ -9,7 +9,7 @@
 WoWSims Forever commit 98b4a38 (2026-12-27): `ui/specs/rogue/dps/apls/default.apl.json`, `sim/rogue`, `sim/core/spelldata`. The list was copied over by hand and tested on its own. The simulator itself was not run.
 
 ## Not confirmed in the game
-- Everything. No in-game test yet.
+- The suggestions. In game so far: it loads, the minimap button and settings open, talents are read (Combat 17/34/0).
 - Which values are hidden in fights. The report counts them.
 - Energy coming back at 10 a second, per-point values of talents with only some points in them, Thistle Tea's cooldown.
 - Whether combo points stay on the enemy or on you. Only matters if they are hidden.

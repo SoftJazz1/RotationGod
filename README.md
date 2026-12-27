@@ -6,4 +6,4 @@ Click the minimap button for settings.
 
 The rotation comes from [WoWSims Forever](https://github.com/wowsims/forever) (MIT license, see `RotationGod/LICENSE-WoWSims.txt`).
 
-**Version 0.1.0 has not been tested in the game yet.** Known limits are in `docs/NOTES.md`.
+**Version 0.1.1: the settings and talent reading work in the game. The suggestions are not tested there yet.** Known limits are in `docs/NOTES.md`.

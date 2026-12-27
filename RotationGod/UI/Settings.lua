@@ -74,7 +74,8 @@ local function choice(name, key, options, y)
     for i = #options, 1, -1 do
         local text, value = options[i][1], options[i][2]
         local b = button(window, 10, 24, text, function() RG.Set(key, value) end)
-        local w = math.floor(b.label:GetStringWidth() + 18)
+        -- By letter count: the game reports no text width until the font has loaded.
+        local w = 20 + math.ceil(#text * 6.4)
         b:SetSize(w, 24)
         b:SetPoint("RIGHT", window, "TOPRIGHT", right, y - 13)
         right = right - w - 4
