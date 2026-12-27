@@ -272,9 +272,10 @@ local function noBleed(now)
     local e = current
     if not e then return false end
     if e.type == MECHANICAL or e.id and RG.db.noBleed[e.id] or (e.immune or 0) > now then return true end
-    -- Two of the same sort were immune and none has bled: not worth trying a third. Until you log out or reload.
+    -- One of the same sort was immune and none has bled: not worth trying the next. Until you log out or reload.
+    -- Builds that live off their bleeds want to see two, as being wrong costs them more.
     local seen = not e.id and e.sort and sorts[e.sort]
-    return seen and seen.immune >= 2 and seen.bled == 0 or false
+    return seen and seen.immune >= (RG.class.Bleeder(model) and 2 or 1) and seen.bled == 0 or false
 end
 local function count(e, what)
     if e.id or not e.sort or e.counted then return end
@@ -290,6 +291,14 @@ local function immune(now)
     current.debuff.garrote, current.debuff.rupture = nil, nil
     bleed, shrug = nil, nil
     Tracker.immunes = (Tracker.immunes or 0) + 1
+end
+local function sure(e, now)
+    if now <= e.unsure then
+        e.immune = math.huge
+        count(e, "immune")
+        if e.id then RG.db.noBleed[e.id] = true end
+    end
+    e.unsure = nil
 end
 -- The word can come just before the game reports your cast, or just after.
 local function onBleed(now)
@@ -314,12 +323,7 @@ local function onHit(what, school)
     if what == "IMMUNE" then
         if bleed and bleed.enemy == current and now - bleed.t < 0.8 then immune(now) else shrug = { t = now, enemy = current } end
     elseif what == "WOUND" and current.unsure then
-        if now <= current.unsure then
-            current.immune = math.huge
-            count(current, "immune")
-            if current.id then RG.db.noBleed[current.id] = true end
-        end
-        current.unsure = nil
+        sure(current, now)
     end
 end
 
@@ -337,6 +341,8 @@ local function checkMiss(now)
         model.buff.sliceAndDice, model.buff.ghostly = p.slice, p.ghostly
         Tracker.misses = (Tracker.misses or 0) + 1
     end
+    -- A strike of yours that gave its points hurt it too.
+    if p.builder and p.before < 5 and not missed and not BLEEDS[p.key] and p.enemy.unsure then sure(p.enemy, now) end
     -- In case the game never says "immune": bleeds in a row that did nothing. Two are enough when nothing was said about a dodge.
     if BLEEDS[p.key] then
         local avoided = bleed and bleed.enemy == p.enemy and bleed.avoided

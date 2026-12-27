@@ -138,6 +138,8 @@ RG.classes.ROGUE = {
     },
     -- What the game calls the effects on you, when that isn't the ability itself.
     buffIDs = { ghostly = 1329326, bootKnife = 1329285 },
+    -- Builds that live off their bleeds.
+    Bleeder = function(s) return T(s, "bloodSplatter") > 0 or T(s, "hemorrhage") > 0 end,
     -- Weapon-and-talent choices the simulator leaves to its user.
     Prepare = function(s, choice)
         if choice == "on" then s.useBackstab = true

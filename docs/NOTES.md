@@ -56,3 +56,6 @@ Simulator, Death Mark build, bleeds taken out of the list, 90 seconds (+-0.4): a
 - There, creatures are told apart by map, level, rank, class and power. Two of a sort immune and none that bled: no more bleeds on that sort until logout or reload.
 - IMMUNE without a school counts too. Without the word: two bleeds that did nothing and were not dodged, parried or missed.
 - The report lists what the game said after each bleed.
+
+0.2.4, from a report of 0.2.2 in game (Combat 17/34/0, dungeon): the IMMUNE word does come for a bleed (noticed 2 times). In fights the enemy's identity was hidden 3433 of 3433 times, its nameplate readable 3386 of 3433, combo points never hidden, energy, cooldowns, buffs and debuffs always hidden, own casts and the affordable check always readable.
+- One immune enemy of a sort is enough, except for builds with Blood Splatter or Hemorrhage (two).

@@ -80,7 +80,7 @@ function Press(name, miss)
             if Game.late then word() end
             return
         end
-        if not Game.shielded then Sim.Fire("UNIT_COMBAT", "target", "WOUND", "", 100, 1) end
+        if not Game.mute then Sim.Fire("UNIT_COMBAT", "target", "WOUND", "", 100, 1) end
         if s.finish then Game.cp = 0 end
         if s.dot then Game.target.auras[s.id] = Sim.now + (type(s.dot) == "function" and s.dot(cp) or name == "Garrote" and 18 + 9 * (Game.talents[1329256] or 0) or s.dot) end
         if s.run then s.run(cp) end

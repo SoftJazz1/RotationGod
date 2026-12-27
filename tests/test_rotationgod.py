@@ -88,6 +88,12 @@ def pull(lua, more, s=15):
     lua.execute('Game.bleeds = 0 Game.combat = false Game.stealth = false Game.cd = {} Mob = Enemy("elite") %s Target(Mob) Sim.Wait(12)' % more); n = names(follow(lua, s)); return lua.eval('Game.bleeds')
 lua = start('Subtlety', HIDE); got = [pull(lua, 'Mob.immune = true') for _ in range(4)]
 check('hidden creatures: after two of a sort, no more', got == [1, 1, 0, 0], got)
+for spec in ('Combat', 'CombatDaggers', 'Assassination'):
+    lua = start(spec, HIDE); got = [pull(lua, 'Mob.immune = true') for _ in range(3)]; want = [1, 1, 0] if lua.eval('RG.class.Bleeder(RG.Tracker.model)') else [1, 0, 0]
+    check(spec + ', hidden creatures: as many tries as bleeds are worth', got == want, got)
+    if spec == 'Combat': check('Combat: one is enough', got == [1, 0, 0], got)
+lua = start('Combat', HIDE + 'Game.mute = true '); got = [pull(lua, 'Mob.immune = true') for _ in range(3)]; check('a strike that lands confirms it too', got == [1, 0, 0], got)
+lua = start('Subtlety', HIDE); [pull(lua, 'Mob.immune = true') for _ in range(2)]
 check('another level still gets Garrote', pull(lua, 'Mob.level = 59') > 0)
 lua = start('Subtlety', HIDE); got = [pull(lua, x) for x in ('Mob.immune = true', '', 'Mob.immune = true', 'Mob.immune = true', '')]
 check('a sort where some bleed is always tried', got[0] == 1 and all(got[i] > 0 for i in range(5)), got)
