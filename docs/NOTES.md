@@ -19,3 +19,22 @@ WoWSims Forever commit 98b4a38 (2026-12-27): `ui/specs/rogue/dps/apls/default.ap
 - It can't see whether you are behind the enemy.
 - With energy hidden, random gains (Relentless Strikes below five points, Ruthlessness, Seal Fate) are only noticed through what lights up as affordable.
 - Expose Armor, potions and trinkets are not suggested. Ambush is not either: the simulator's list has it off.
+
+## Shank's energy cutoff (2026-12-27)
+
+The simulator's list uses Shank at 80 energy or less. Its energy is 25, plus 3 for each point in Flash of Steel, so with 5/5 that loses energy above 65 (75 with Vigor).
+The simulator itself was built from commit 98b4a38 and run: Night Elf, its pre-raid gear, no raid buffs, fights of 20, 60 and 180 seconds, 3000 to 6000 fights each, everything the same but the cutoff.
+
+| Build | Cutoff 65 against 80 | Cutoff 50 against 80 |
+|---|---|---|
+| Combat, Sinister Strike | -0.02%, -0.04%, -0.06% | +0.22%, -0.09%, -0.07% |
+| Combat, Venom | -0.17%, 0.00%, -0.04% | -1.64%, -0.13%, -0.12% |
+| Assassination, Mutilate | +0.01%, -0.01%, -0.03% | +0.21%, -0.57%, -0.40% |
+
+So the addon uses Shank only when none of its energy is lost, worked out from your talents and maximum energy. Without Flash of Steel that is the simulator's 80.
+
+## Talents
+
+- Trees and builds: `ui/sim/talents/trees/rogue.json` and `ui/specs/rogue/dps/presets.ts`, same commit. The simulator offers these builds at 60. Which is best was not compared here.
+- The order while leveling is ours: main tree first, as deep as it already reaches.
+- Not confirmed in the game: free points from `C_Traits.GetTreeCurrencyInfo`, the marks on the talents page (`PlayerSpellsFrame.TalentsFrame`, Forever's client source).

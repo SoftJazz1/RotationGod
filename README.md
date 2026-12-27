@@ -6,4 +6,8 @@ Click the minimap button for settings.
 
 The rotation comes from [WoWSims Forever](https://github.com/wowsims/forever) (MIT license, see `RotationGod/LICENSE-WoWSims.txt`).
 
-**Version 0.1.1: the settings and talent reading work in the game. The suggestions are not tested there yet.** Known limits are in `docs/NOTES.md`.
+**Version 0.2.0: the settings and talent reading work in the game. The suggestions are not tested there yet.** Known limits are in `docs/NOTES.md`.
+
+## Talents
+
+Pick a spec and a build in the settings. If points are outside it, RotationGod suggests a respec. Free points are marked on the talents page. It never spends or resets a point.

@@ -1,6 +1,6 @@
 -- RotationGod only shows icons. It never casts, targets or presses anything.
 local NAME, RG = ...
-RG.VERSION = "0.1.1"
+RG.VERSION = "0.2.0"
 RG.classes = {}
 
 RG.DEFAULTS = {
@@ -16,6 +16,8 @@ RG.DEFAULTS = {
     vanish = true,       -- Vanish for a second opener, in a group only
     items = true,        -- Thistle Tea
     backstab = "auto",
+    spec = 0,            -- talent advice: the tree you want, 0 for the build closest to yours
+    build = "",          -- and the build in it
     keys = true,         -- key bindings on the icons
     minimap = 215,       -- angle of the minimap button
 }
@@ -45,6 +47,7 @@ end
 
 function RG.Set(key, value)
     RG.db[key] = value
+    if RG.RefreshTalentPage then RG.RefreshTalentPage() end
     if RG.Layout then RG.Layout() end
     if RG.RefreshSettings then RG.RefreshSettings() end
     if RG.Update then RG.Update(true) end

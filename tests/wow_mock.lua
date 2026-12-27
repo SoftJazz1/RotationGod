@@ -170,7 +170,7 @@ local function hide(v, hidden) if hidden then return setmetatable({}, box) end r
 
 ---------------------------------------------------------------------------------- the game
 -- A plain rogue game: energy, combo points, cooldowns and effects, kept apart from the addon's own rules.
-Game = { energy = 100, max = 100, cp = 0, buffs = {}, target = nil, cd = {}, known = {}, talents = {}, gcd = 0, combat = false, stealth = false, items = {}, group = false,
+Game = { energy = 100, max = 100, cp = 0, buffs = {}, target = nil, cd = {}, known = {}, talents = {}, second = {}, trees = {}, free = 0, gcd = 0, combat = false, stealth = false, items = {}, group = false,
     hide = { power = false, points = false, auras = false, cooldowns = false, guid = false }, enemies = {}, gear = {}, keys = {}, bars = {}, plates = true, class = { "Rogue", "ROGUE", 4 }, usable = true }
 local function fight(k) return Game.hide[k] and Game.combat end
 function GetTime() return Sim.now end
@@ -218,11 +218,48 @@ C_Spell = {
 C_SpecializationInfo = { GetActiveSpecGroup = function() return 1 end, GetCombatConfigIDForSpecGroup = function() return 7 end }
 C_Traits = {
     GetConfigInfo = function() return { treeIDs = { 1 } } end,
-    GetTreeNodes = function() local t = {} for id in pairs(Game.talents) do t[#t + 1] = id end return t end,
-    GetNodeInfo = function(_, id) return { activeRank = Game.talents[id], activeEntry = { entryID = id, rank = Game.talents[id] } } end,
+    GetTreeNodes = function() local t = {} for _, tree in ipairs(Game.trees) do for _, id in ipairs(tree) do t[#t + 1] = id end end return t end,
+    GetNodeInfo = function(config, id)
+        local rank = (config == 7 and Game.talents or Game.second)[id] or 0
+        return { activeRank = rank, ranksPurchased = rank, entryIDs = { id }, activeEntry = rank > 0 and { entryID = id, rank = rank } or nil }
+    end,
+    GetTreeCurrencyInfo = function(config) return { { traitCurrencyID = 1, quantity = config == 7 and Game.free or 0, spent = 0 } } end,
     GetEntryInfo = function(_, e) return { definitionID = e } end,
     GetDefinitionInfo = function(d) return { spellID = d } end,
 }
+-- The game's talents page: a button a talent, in rows and columns.
+function OpenTalents()
+    if not PlayerSpellsFrame then
+        local outer = CreateFrame("Frame", "PlayerSpellsFrame") outer:SetSize(1212, 740) outer:SetPoint("CENTER", UIParent, "CENTER", 0, 0)
+        local page = CreateFrame("Frame", nil, outer) page:SetSize(1212, 681) page:SetPoint("BOTTOM", outer, "BOTTOM", 0, 4)
+        outer.TalentsFrame, page.config, page.buttons = page, 7, {}
+        function page:GetConfigID() return self.config end
+        function page:IsInspecting() return self.inspecting or false end
+        function page:GetTalentButtonByNodeID(id) return self.buttons[id] end
+        local back = page:CreateTexture(nil, "BACKGROUND") back:SetColorTexture(0.1, 0.09, 0.08, 1) back:SetPoint("TOPLEFT", page, "TOPLEFT", 0, 0) back:SetPoint("BOTTOMRIGHT", page, "BOTTOMRIGHT", 0, 0)
+        for t, tree in ipairs(RG.class.talentTrees) do
+            local at = {}
+            for _, talent in ipairs(tree) do
+                at[talent.row] = (at[talent.row] or 0) + 1
+                local b = CreateFrame("Button", nil, page) b:SetSize(40, 40) b:SetPoint("CENTER", page, "TOPLEFT", 60 + (t - 1) * 400 + at[talent.row] * 70, -150 - talent.row * 66)
+                local face = b:CreateTexture(nil, "ARTWORK") face:SetColorTexture(0.3, 0.3, 0.34, 1) face:SetPoint("TOPLEFT", b, "TOPLEFT", 0, 0) face:SetPoint("BOTTOMRIGHT", b, "BOTTOMRIGHT", 0, 0)
+                page.buttons[talent.id] = b
+            end
+        end
+        Sim.Fire("ADDON_LOADED", "Blizzard_PlayerSpells")
+    end
+    PlayerSpellsFrame:Show() Sim.Fire("TRAIT_NODE_CHANGED") Sim.Wait(0.5)
+end
+-- What the marks say, by talent.
+function Marks()
+    local out = {}
+    for _, f in ipairs(Sim.frames) do
+        if f._parent == RotationGodTalentMarks and f._type == "Frame" and f._shown then
+            for id, b in pairs(PlayerSpellsFrame.TalentsFrame.buttons) do if f._points.CENTER[1] == b then out[#out + 1] = id .. f.text:GetText() end end
+        end
+    end
+    table.sort(out) return table.concat(out, " ")
+end
 C_AssistedCombat = { GetNextCastSpell = function() return nil end }
 
 function Sim.Fire(event, ...) for _, f in ipairs(Sim.frames) do if f._events and f._events[event] then f._scripts.OnEvent(f, event, ...) end end end

@@ -3,7 +3,7 @@ local _, RG = ...
 local MEDIA = "Interface\\AddOns\\RotationGod\\Media\\"
 local BOLD, PLAIN = MEDIA .. "Fonts\\Inter-SemiBold.ttf", MEDIA .. "Fonts\\Inter-Regular.ttf"
 local C = { bg = { 0.067, 0.071, 0.094 }, surface = { 0.102, 0.114, 0.141 }, raised = { 0.141, 0.157, 0.196 }, border = { 0.188, 0.212, 0.255 }, text = { 0.945, 0.953, 0.969 },
-    secondary = { 0.643, 0.675, 0.729 }, muted = { 0.443, 0.478, 0.537 }, accent = { 0.412, 0.655, 1 }, dark = { 0.04, 0.05, 0.08 } }
+    secondary = { 0.643, 0.675, 0.729 }, muted = { 0.443, 0.478, 0.537 }, accent = { 0.412, 0.655, 1 }, good = { 0.259, 0.788, 0.576 }, bad = { 0.937, 0.447, 0.447 }, dark = { 0.04, 0.05, 0.08 } }
 local WIDTH, PAD, ROW = 340, 16, 34
 local window, painters = nil, {}
 
@@ -100,6 +100,48 @@ local function switch(name, hint, key, y)
     end
 end
 
+-- Which talents you want: a spec, its builds, and how yours compare.
+local function talentRows(y)
+    rowAt("Spec", y)
+    rowAt("Build", y - 30)
+    local function row(options, at, on, click)
+        local right, list = -PAD, {}
+        for i = #options, 1, -1 do
+            local b = button(window, 20 + math.ceil(#options[i][1] * 6.4), 24, options[i][1], function() click(options[i][2]) end)
+            b:SetPoint("RIGHT", window, "TOPRIGHT", right, at - 13)
+            right = right - 20 - math.ceil(#options[i][1] * 6.4) - 4
+            list[#list + 1] = b
+            painters[#painters + 1] = function() b.on = on(options[i][2]) b:Paint(false) end
+        end
+        return list
+    end
+    local specs, rows = { { "Auto", 0 } }, {}
+    for i, tree in ipairs(RG.class.trees) do specs[#specs + 1] = { tree == "Assassination" and "Assassin" or tree, i } end
+    row(specs, y, function(v) return RG.db.spec == v end, function(v)
+        local first = RG.Talents.Builds(v)[1]
+        RG.db.build = first and first.id or ""
+        RG.Set("spec", v)
+    end)
+    for tree = 1, #RG.class.trees do
+        local options = {}
+        for _, b in ipairs(RG.Talents.Builds(tree)) do options[#options + 1] = { b.name, b.id } end
+        rows[tree] = row(options, y - 30, function(v) return RG.db.build == v end, function(v) RG.Set("build", v) end)
+    end
+    local auto = label(window, "", 12, C.secondary)
+    auto:SetPoint("RIGHT", window, "TOPRIGHT", -PAD, y - 43)
+    local say = label(window, "", 11, C.secondary)
+    say:SetPoint("LEFT", window, "TOPLEFT", PAD, y - 66)
+    painters[#painters + 1] = function()
+        for tree, list in ipairs(rows) do for _, b in ipairs(list) do b:SetShown(RG.db.spec == tree) end end
+        local advice = RG.Talents.Advice()
+        local text, kind = RG.Talents.Say(advice)
+        auto:SetText(RG.db.spec == 0 and advice and advice.build and RG.Talents.Title(advice.build) or "")
+        local c = kind == "bad" and C.bad or kind == "good" and C.good or kind == "todo" and C.accent or C.secondary
+        say:SetText(text)
+        say:SetTextColor(c[1], c[2], c[3], 1)
+    end
+end
+
 ---------------------------------------------------------------------------------- report window
 local sheet
 local function showReport()
@@ -189,7 +231,8 @@ local function build()
         switch("Vanish for a second Garrote", "In a group only. Alone it would end the fight.", "vanish", y) down(38)
         switch("Thistle Tea", "When you carry some and run dry.", "items", y) down(38)
     end
-    switch("Key bindings", "Shows which key each one is on.", "keys", y) down(42)
+    switch("Key bindings", "Shows which key each one is on.", "keys", y) down(RG.class and RG.class.builds and 38 or 42)
+    if RG.class and RG.class.builds then talentRows(y) down(80) end
     local tip = label(window, "Drag the icons to move them while this is open.", 11, C.secondary)
     tip:SetPoint("TOPLEFT", window, "TOPLEFT", PAD, y) down(24)
     local report = button(window, 92, 26, "Copy report", showReport)

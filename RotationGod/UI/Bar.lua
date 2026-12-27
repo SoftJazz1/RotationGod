@@ -107,9 +107,10 @@ local function draw(plan)
         if step then
             f.icon:SetTexture(picture(step.key))
             f.key:SetText(RG.db.keys and keyFor(step.key) or "")
-            -- Only the big icon says how long until it can go, and not for the last moment of a global cooldown.
-            local short = i == 1 and step.wait > 1.05
-            f.wait:SetText(short and ("%.1f"):format(step.wait) or "")
+            -- The big icon says how long until it can go, but not for the last moment of a global cooldown.
+            -- The others say how long their own cooldown still runs.
+            local short = (i == 1 and step.wait or step.ready) > 1.05
+            f.wait:SetText(not short and "" or i == 1 and ("%.1f"):format(step.wait) or ("%d"):format(math.ceil(step.ready)))
             local far = i == 1 and Ask("C_Spell.IsSpellInRange", RG.Tracker.model.spell[step.key] or 0, "target") == false
             if far then f.icon:SetVertexColor(1, 0.45, 0.45, 1)
             elseif short then f.icon:SetVertexColor(0.55, 0.55, 0.6, 1)

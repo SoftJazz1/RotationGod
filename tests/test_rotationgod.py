@@ -89,11 +89,61 @@ follow(lua, 25); text = lua.eval('RG.Report.Text()')
 check('report', 'Casts that matched the big icon' in text and 'energy: ' in text and '13/7/31' in text, text[:300])
 hits, total = lua.eval('RG.Report.hits'), lua.eval('RG.Report.total'); check('report counts matches', total > 8 and hits >= total - 1, (hits, total))
 
+# Shank never wastes energy, and an icon on cooldown says how long
+for spec in SPECS:
+    lua = start(spec, 'Game.waste = 0 Game.shanks = 0 '); lua.execute("""local run = Spells.Shank.run Spells.Shank.run = function(...) local gain = 25 + 3 * (Game.talents[1329284] or 0) Game.shanks = Game.shanks + 1 Game.waste = math.max(Game.waste, Game.energy + gain - Game.max) return run(...) end""")
+    follow(lua, 60); check(spec + ': Shank used, nothing lost', lua.eval('Game.shanks > 3 and Game.waste <= 1'), (lua.eval('Game.shanks'), lua.eval('Game.waste')))
+lua = start('Combat', 'RotationGodDB = { upcoming = 6 } '); lua.execute('Press("Shank") Game.energy = 40 Sim.Wait(0.3) at = nil for i, p in ipairs(RG.plan) do if p.key == "shank" then at = i end end if at then ready = RG.plan[at].ready end')
+check('Shank on cooldown shows its seconds', lua.eval('at ~= nil and at > 1 and ready > 5 and ready < 7.5'), (lua.eval('at'), lua.eval('ready')))
+
+# Talents: every build is legal, and from level 10 on the advice reaches it with every step allowed by the game's rules
+lua = start('Combat')
+check('every build has 51 points', lua.eval("""(function() for _, b in ipairs(RG.class.builds) do local n = 0 for d in b.points:gmatch("%d") do n = n + d end if n ~= 51 then return false end end return #RG.class.builds == 7 end)()"""))
+check('the trees match the talents the addon reads', lua.eval("""(function() local n = 0 for t, tree in ipairs(RG.class.talentTrees) do for _, x in ipairs(tree) do n = n + 1 if not RG.class.talents[x.id] or RG.class.talents[x.id][2] ~= t then return false end end end return n == 54 end)()"""))
+bad = lua.eval("""(function()
+    for _, b in ipairs(RG.class.builds) do
+        local have = {}
+        for step = 1, 51 do
+            local _, id = RG.Talents.Next(have, b, 1)
+            if not id then return b.id .. " stops at " .. step end
+            for _, tree in ipairs(RG.class.talentTrees) do for _, x in ipairs(tree) do if x.id == id then
+                local above = 0 for _, y in ipairs(tree) do if y.row < x.row then above = above + (have[y.id] or 0) end if y.id == x.needs and (have[y.id] or 0) < y.max then return b.id .. " needs" end end
+                if above < 5 * x.row or (have[id] or 0) >= x.max then return b.id .. " rule at " .. step end
+            end end end
+            have[id] = (have[id] or 0) + 1
+        end
+        if select(2, RG.Talents.Next(have, b, 1)) then return b.id .. " goes past 51" end
+    end
+    return "" end)()""")
+check('every step of every build is allowed', bad == '', bad)
+def say(lua): return lua.eval('(RG.Talents.Say(RG.Talents.Advice()))')
+check('closest build found', lua.eval('RG.Talents.Advice().build.id') == 'sinister' and say(lua) == 'Your talents match this build.', say(lua))
+lua.execute('RG.db.build = "deathmark" RG.Set("spec", 3)'); check('another spec: respec suggested', say(lua).startswith('Respec suggested: ') and lua.eval('RG.Talents.Advice().respec'), say(lua))
+wrong = lua.eval('RG.Talents.Advice().wrong'); check('and counts the points', '%d points outside' % wrong in say(lua) and wrong > 30, (wrong, say(lua)))
+lua.execute('RG.db.build = "backstab" RG.Set("spec", 2) RG.Set("spec", 0)'); check('without a pick it never suggests a respec', not lua.eval('RG.Talents.Advice().respec'))
+lua = start('Combat', 'Build("00530320201-3200132202012") Game.free = 13 RotationGodDB = { spec = 2, build = "sinister" } ')
+check('free points: says how many and where', say(lua).startswith('13 points to spend, next: '), say(lua))
+lua.execute('OpenTalents()'); m = dict((x[:-2], int(x[-2:])) for x in lua.eval('Marks()').split()) if lua.eval('Marks()') else {}
+check('marked on the talents page', sum(v for v in m.values()) == 13 and all(v > 0 for v in m.values()), lua.eval('Marks()'))
+lua.execute('Game.talents[1329284] = 1 Game.free = 12 Sim.Fire("TRAIT_NODE_CHANGED") Sim.Wait(0.3)')
+check('and follows each click', sum(int(x[-1]) for x in lua.eval('Marks()').split()) <= 12, lua.eval('Marks()'))
+lua.execute('PlayerSpellsFrame.TalentsFrame.inspecting = true Sim.Fire("TRAIT_NODE_CHANGED") Sim.Wait(0.3)'); check('nothing on another player', lua.eval('Marks()') == '')
+lua.execute('PlayerSpellsFrame.TalentsFrame.inspecting = false Game.free = 0 Game.talents[1329284] = nil PlayerSpellsFrame.TalentsFrame.config = 8 Game.second = { [16511] = 1 } RG.db.build = "sinister" Sim.Wait(0.3)')
+check('the second spec tab is judged on its own', lua.eval('Marks()') == '16511-1', lua.eval('Marks()'))
+lua = start('Combat', 'Build("") RotationGodDB = {} '); check('no points yet', 'Pick a spec' in say(lua), say(lua))
+lua = H.boot('Combat() C_Traits = nil '); check('unreadable talents say so', "can't be read" in say(lua) and not lua.execute('RotationGodMinimapButton:Click()'), say(lua))
+lua = H.boot('Game.class = { "Mage", "MAGE", 8 }'); lua.execute('PlayerSpellsFrame = { TalentsFrame = CreateFrame("Frame") } Sim.Fire("ADDON_LOADED", "Blizzard_PlayerSpells") RotationGodMinimapButton:Click()'); check('other classes: no talent advice', lua.eval('RotationGodTalentMarks == nil'))
+lua = start('Combat'); lua.execute('RotationGodMinimapButton:Click() RG.Set("spec", 2)')
+seen = lua.eval("""(function() local n = {} for _, f in ipairs(Sim.frames) do if f.label and f._shown and ({ ["Sinister Strike"] = 1, Venom = 1, Mutilate = 1, ["Death Mark"] = 1 })[f.label:GetText()] then n[#n + 1] = f.label:GetText() end end return table.concat(n, ",") end)()""")
+check('settings: only the picked spec shows its builds', set(seen.split(',')) == {'Sinister Strike', 'Venom'}, seen)
+
 # How much work it is: a minute of fighting, drawn and planned ten times a second
 t = time.time(); lua = start('Subtlety', HIDDEN % 'true'); follow(lua, 60); ms = (time.time() - t) * 1000 / 60; check('light enough', ms < 40, ms)
 if len(sys.argv) > 1:
     print('work: %.1f ms for each second of fighting, test game included' % ms); print(text)
     out = sys.argv[1]
     lua = start('Subtlety', 'Game.bars = { [16511] = { 3 }, [1329549] = { 62 }, [11290] = { 1 }, [1325758] = { 5 } } Game.keys = { ACTIONBUTTON1 = "1", ACTIONBUTTON3 = "3", ACTIONBUTTON5 = "R", MULTIACTIONBAR1BUTTON2 = "SHIFT-E" } ')
-    follow(lua, 4); H.shot(lua, out + '/bar.png', (480, 520, 800, 660)); lua.execute('RotationGodMinimapButton:Click()'); H.shot(lua, out + '/settings.png', (480, 60, 1180, 740)); H.shot(lua, out + '/minimap.png', (1080, 0, 1280, 200))
+    follow(lua, 4); H.shot(lua, out + '/bar.png', (480, 520, 800, 660)); lua.execute('RotationGodMinimapButton:Click()'); H.shot(lua, out + '/settings.png', (480, 20, 1180, 790)); H.shot(lua, out + '/minimap.png', (1080, 0, 1280, 200))
+    lua = start('Combat', 'RotationGodDB = { spec = 3, build = "deathmark" } '); lua.execute('RotationGodMinimapButton:Click()'); H.shot(lua, out + '/settings2.png', (480, 20, 1180, 790))
+    lua = start('Combat', 'Build("00530320201-3200132202012") Game.free = 13 Game.talents[14079] = 2 RotationGodDB = { spec = 2, build = "sinister" } '); lua.execute('OpenTalents()'); H.shot(lua, out + '/talents.png', (30, 40, 1250, 780))
 print('%d passed, %d failed' % (passed, failed)); sys.exit(failed > 0)

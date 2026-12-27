@@ -9,6 +9,7 @@ local Buff, Debuff, Wait, Ready = E.Buff, E.Debuff, E.Wait, E.Ready
 
 local function opener(s) return s.stealth or Buff(s, "ghostly") > 0 end
 local function T(s, name) return s.talent[name] or 0 end
+local function shankEnergy(s) return (s.rank.shank == 1 and 15 or 25) + 3 * T(s, "flashOfSteel") end
 local BIG = 60 * 10
 
 local spells = {
@@ -24,7 +25,7 @@ local spells = {
         cooldown = function(s) return 10 - 0.5 * T(s, "flashOfSteel") end,
         points = function(s) return T(s, "bootKnife") >= 5 and 2 or 0 end,
         effect = function(s)
-            s.energy = s.energy + (s.rank.shank == 1 and 15 or 25) + 3 * T(s, "flashOfSteel")
+            s.energy = s.energy + shankEnergy(s)
             if T(s, "bootKnife") >= 5 then s.buff.bootKnife = s.t + 10 end
         end },
     premeditation = { ids = { 14183 }, offGCD = true, cooldown = 120, points = 2 },
@@ -87,7 +88,9 @@ local list = {
     -- Ours: with the other cooldowns when you have no Adrenaline Rush. The simulator only times it for those who do.
     { "eluneLight", big = true, when = function(s) return s.combat and not s.known.adrenalineRush and (Buff(s, "sliceAndDice") > 0 or Debuff(s, "deathMark") > 0) end },
     { hold = true, when = function(s) return s.combat and eurekaNow(s) and s.energy < 90 end },
-    { "shank", when = function(s) return s.energy <= 80 and (T(s, "bootKnife") == 0 or s.cp <= 3) end },
+    -- Ours: only while none of its energy is lost. The simulator says 80 or less, which is the same without Flash of Steel.
+    -- With it, both cutoffs do the same damage there (docs/NOTES.md).
+    { "shank", when = function(s) return s.energy - E.Cost(RG.classes.ROGUE, s, "shank") + shankEnergy(s) <= s.maxEnergy and (T(s, "bootKnife") == 0 or s.cp <= 3) end },
     { "eluneLight", big = true, when = function(s) return s.known.adrenalineRush and (Ready(s, "adrenalineRush") and Buff(s, "sliceAndDice") > 0 or Wait(s, "adrenalineRush") >= 114) end },
     { "adrenalineRush", big = true, when = function(s) return Buff(s, "sliceAndDice") > 0 and (s.energy <= 50 or Buff(s, "eluneLight") > 0) end },
     { "eureka", big = true, when = function(s) return s.combat and eurekaNow(s) end },

@@ -31,6 +31,7 @@ local ORDER = {
     { 14162, 13732, 13712, 1224716, 13713, 13705, 13743, 13742, 14251, 1329265, 13754, 1310711, 30919, 18427, 13715, 13877, 13960, 1329284, 13750 },
     { 13983, 13958, 14057, 14082, 13975, 14079, 1224782, 13976, 14183, 14171, 13981, 14278, 1310728, 30894, 14185, 16511, 1329286, 1316709 },
 }
+Game.trees = ORDER
 local TEACH = { [14177] = "ColdBlood", [399956] = "Mutilate", [13877] = "BladeFlurry", [13750] = "AdrenalineRush", [14183] = "Premeditation", [14278] = "GhostlyStrike", [14185] = "Preparation", [16511] = "Hemorrhage", [1316709] = "DeathMark" }
 local function build(text)
     Game.talents = {}
@@ -46,6 +47,7 @@ local function build(text)
     Costs[11294] = 45 - ((Game.talents[13732] or 0) * 2.5)
     Costs[11290] = 50 - 10 * (Game.talents[14082] or 0)
 end
+Build = build
 function Combat() build("00530320201-3200132202012321551") end
 function CombatDaggers() build("005303002-3203030202012321351-005") Game.gear = { [16] = 11, [17] = 12 } end
 function Subtlety() build("005320012-320002-025210231321101151") end
