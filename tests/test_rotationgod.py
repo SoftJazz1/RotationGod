@@ -177,6 +177,8 @@ for hidden in ('', HIDDEN % 'false'):
     check('and its cooldown counts from the strike' + (' (hidden)' if hidden else ''), 176 < left < 178, left)
 lua = start('Combat', (HIDDEN % 'false') + 'Learn("ColdBlood") '); lua.execute('Press("Stealth") Press("Garrote") Sim.Wait(2) Game.cp = 3 Game.energy = 60 Press("SliceAndDice") Sim.Wait(1.1) Game.cp = 1 Game.energy = 100 Press("ColdBlood") Press("SinisterStrike") Sim.Wait(1.2) Game.energy = 45 Sim.Wait(0.2)')
 check('Cold Blood spent on Sinister Strike: no early Eviscerate', lua.eval('RG.Engine.Buff(RG.Tracker.model, "coldBlood")') == 0 and lua.eval('RG.plan[1].key') != 'eviscerate', lua.eval('Shown()'))
+lua = start('Combat', HIDDEN % 'false'); lua.execute('Press("Stealth") Press("Garrote") Sim.Wait(2) Game.held[13750] = true Sim.Wait(0.3) Game.held[13750] = nil Sim.Wait(0.05) Game.energy = 100 Press("SinisterStrike") Sim.Wait(0.5)')
+check('an ability on hold for a moment is not put on cooldown by a strike', lua.eval('RG.Engine.Wait(RG.Tracker.model, "adrenalineRush")') == 0 or lua.eval('(function() Sim.Wait(1) return RG.Engine.Wait(RG.Tracker.model, "adrenalineRush") end)()') == 0, lua.eval('RG.Engine.Wait(RG.Tracker.model, "adrenalineRush")'))
 # Talents: every build is legal, and from level 10 on the advice reaches it with every step allowed by the game's rules
 lua = start('Combat')
 check('every build has 51 points', lua.eval("""(function() for _, b in ipairs(RG.class.builds) do local n = 0 for d in b.points:gmatch("%d") do n = n + d end if n ~= 51 then return false end end return #RG.class.builds == 7 end)()"""))

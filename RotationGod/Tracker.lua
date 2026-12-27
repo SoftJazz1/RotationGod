@@ -217,14 +217,14 @@ local function readCooldowns(now)
                 local whole = type(spell.cooldown) == "function" and spell.cooldown(model) or spell.cooldown
                 if Plain(info.isEnabled) == false then
                     held[key], model.cd[key] = true, now + whole
-                elseif held[key] and active and not start then
+                elseif held[key] and active and not start and (spell.offGCD or global == false) then
                     -- Whatever used it up, its effect is gone.
                     held[key], model.cd[key], model.buff[key] = nil, now + whole, nil
                 elseif start and length then
                     held[key] = nil
                     -- Anything this short is the global cooldown.
                     if length > 1.6 then model.cd[key] = start + length elseif now - (last.at[key] or -10) > 0.5 then model.cd[key] = nil end
-                elseif active == false and now - (last.at[key] or -10) > 0.5 then model.cd[key] = nil
+                elseif active == false and now - (last.at[key] or -10) > 0.5 then model.cd[key], held[key] = nil, nil
                 -- Still running, though it should be over by now: not ready, however long it takes.
                 elseif active and (spell.offGCD or global == false) and (model.cd[key] or 0) <= now then
                     model.cd[key] = now + 0.2
