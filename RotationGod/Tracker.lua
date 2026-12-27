@@ -218,7 +218,8 @@ local function readCooldowns(now)
                 if Plain(info.isEnabled) == false then
                     held[key], model.cd[key] = true, now + whole
                 elseif held[key] and active and not start then
-                    held[key], model.cd[key] = nil, now + whole
+                    -- Whatever used it up, its effect is gone.
+                    held[key], model.cd[key], model.buff[key] = nil, now + whole, nil
                 elseif start and length then
                     held[key] = nil
                     -- Anything this short is the global cooldown.

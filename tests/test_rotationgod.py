@@ -175,6 +175,8 @@ for hidden in ('', HIDDEN % 'false'):
     check('Cold Blood is not suggested again while it waits' + (' (hidden)' if hidden else ''), lua.eval('seen') == 0 and 'Eviscerate' in lua.eval('Shown()'), (lua.eval('seen'), lua.eval('Shown()')))
     lua.execute('Game.energy = 60 Press("Eviscerate") Sim.Wait(3)'); left = lua.eval('RG.Engine.Wait(RG.Tracker.model, "coldBlood")')
     check('and its cooldown counts from the strike' + (' (hidden)' if hidden else ''), 176 < left < 178, left)
+lua = start('Combat', (HIDDEN % 'false') + 'Learn("ColdBlood") '); lua.execute('Press("Stealth") Press("Garrote") Sim.Wait(2) Game.cp = 3 Game.energy = 60 Press("SliceAndDice") Sim.Wait(1.1) Game.cp = 1 Game.energy = 100 Press("ColdBlood") Press("SinisterStrike") Sim.Wait(1.2) Game.energy = 45 Sim.Wait(0.2)')
+check('Cold Blood spent on Sinister Strike: no early Eviscerate', lua.eval('RG.Engine.Buff(RG.Tracker.model, "coldBlood")') == 0 and lua.eval('RG.plan[1].key') != 'eviscerate', lua.eval('Shown()'))
 # Talents: every build is legal, and from level 10 on the advice reaches it with every step allowed by the game's rules
 lua = start('Combat')
 check('every build has 51 points', lua.eval("""(function() for _, b in ipairs(RG.class.builds) do local n = 0 for d in b.points:gmatch("%d") do n = n + d end if n ~= 51 then return false end end return #RG.class.builds == 7 end)()"""))

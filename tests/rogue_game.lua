@@ -14,7 +14,7 @@ Spells = {
     Hemorrhage = { id = 16511, cost = 35, cp = 1, dot = 15 },
     Mutilate = { id = 1241584, cost = 60, cp = 2 },
     Backstab = { id = 11281, cost = 60, cp = 1 },
-    SinisterStrike = { id = 11294, cost = 45, cp = 1 },
+    SinisterStrike = { id = 11294, cost = 45, cp = 1, run = function() Spells.Eviscerate.run() end },
     ColdBlood = { id = 14177, free = true, cd = 180, run = function() Game.buffs[14177] = Sim.now + 3600 Game.held[14177] = true end },
     BladeFlurry = { id = 13877, cost = 25, cd = 120, run = function() Game.buffs[13877] = Sim.now + 15 end },
     AdrenalineRush = { id = 13750, cd = 300, run = function() Game.buffs[13750] = Sim.now + 15 end },

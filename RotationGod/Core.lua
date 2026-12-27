@@ -1,6 +1,6 @@
 -- RotationGod only shows icons. It never casts, targets or presses anything.
 local NAME, RG = ...
-RG.VERSION = "0.2.7"
+RG.VERSION = "0.2.8"
 RG.classes = {}
 
 RG.DEFAULTS = {
