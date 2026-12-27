@@ -166,7 +166,7 @@ local box = {}
 local function deny() error("read a hidden value") end
 for _, k in ipairs({ "__add", "__sub", "__mul", "__div", "__lt", "__le", "__concat", "__index", "__unm", "__len", "__call" }) do box[k] = deny end
 function issecretvalue(v) return type(v) == "table" and getmetatable(v) == box end
-local function hide(v, hidden) if hidden then return setmetatable({}, box) end return v end
+local function hide(v, hidden) if hidden then return setmetatable({}, box) end return v end function Hidden(v) return hide(v, true) end
 
 ---------------------------------------------------------------------------------- the game
 -- A plain rogue game: energy, combo points, cooldowns and effects, kept apart from the addon's own rules.
@@ -182,7 +182,8 @@ function UnitExists(u) return u ~= "target" or Game.target ~= nil end
 function UnitCanAttack() return Game.target ~= nil and not Game.target.friend end
 function UnitIsDeadOrGhost(u) return u == "target" and Game.target ~= nil and Game.target.dead or false end
 function UnitAffectingCombat() return Game.combat end
-function UnitClassification() return Game.target and Game.target.kind or "normal" end
+function UnitClassification() local k = Game.target and Game.target.kind or "normal" return k == "boss" and "elite" or k end
+function UnitIsBossMob() return Game.target ~= nil and Game.target.kind == "boss" end
 function UnitIsPlayer() return false end
 function IsInGroup() return Game.group end
 function IsStealthed() return Game.stealth end

@@ -224,11 +224,11 @@ local function build()
     stepper("Opacity", "alpha", 0.3, 1, 0.1, function(v) return ("%d%%"):format(v * 100 + 0.5) end, y) down()
     choice("Direction", "grow", { { "Right", "RIGHT" }, { "Left", "LEFT" }, { "Up", "UP" }, { "Down", "DOWN" } }, y) down()
     choice("Show", "when", { { "With a target", "target" }, { "In fights", "combat" }, { "Always", "always" } }, y) down()
-    choice("Big cooldowns", "cooldowns", { { "Elites", "elite" }, { "Always", "always" }, { "Never", "never" } }, y) down()
+    choice("Big cooldowns", "cooldowns", { { "Bosses", "boss" }, { "Always", "always" }, { "Never", "never" } }, y) down()
     if RG.className == "ROGUE" then
         choice("Backstab", "backstab", { { "Auto", "auto" }, { "On", "on" }, { "Off", "off" } }, y) down(38)
         switch("Open from Stealth", "Suggests Stealth before the fight.", "stealth", y) down(38)
-        switch("Vanish for a second Garrote", "In a group only. Alone it would end the fight.", "vanish", y) down(38)
+        switch("Vanish for a second Garrote", "With the big cooldowns, in a group only.", "vanish", y) down(38)
         switch("Thistle Tea", "When you carry some and run dry.", "items", y) down(38)
     end
     switch("Key bindings", "Shows which key each one is on.", "keys", y) down(RG.class and RG.class.builds and 38 or 42)

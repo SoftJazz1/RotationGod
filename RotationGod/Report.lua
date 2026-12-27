@@ -47,6 +47,10 @@ function Report.Text()
     table.sort(rows)
     for _, row in ipairs(rows) do add("%s", row) end
     if #rows == 0 then add("  no fight yet") end
+    local bosses = {}
+    for by, n in pairs(T.bosses) do bosses[#bosses + 1] = by .. " " .. n end
+    table.sort(bosses)
+    add("Bosses noticed, and by what: %s", #bosses > 0 and table.concat(bosses, ", ") or "none")
     add("")
     add("Casts that matched the big icon: %d of %d. Misses noticed: %d", Report.hits, Report.total, T.misses or 0)
     for _, row in ipairs(Report.casts) do add("  %s", row) end

@@ -258,7 +258,34 @@ local function checkMiss(now)
     end
 end
 
-local BIG = { worldboss = true, elite = true, rareelite = true }
+-- Most dungeon bosses are plain elites to UnitClassification. UnitIsBossMob is what the game's own target frame asks.
+-- The boss frames and the running encounter are for bosses it doesn't know.
+local encounter = false
+Tracker.bosses = {}
+local function bossBy()
+    if Ask("UnitIsBossMob", "target") then return "boss mob" end
+    local kind = Ask("UnitClassification", "target")
+    if kind == "worldboss" then return "world boss" end
+    local hidden = false
+    for i = 1, 5 do
+        if Ask("UnitExists", "boss" .. i) then
+            local same = Ask("UnitIsUnit", "target", "boss" .. i)
+            if same then return "boss frame" end
+            hidden = hidden or same == nil
+        end
+    end
+    -- Only when the game won't say whether your target is the one in the boss frame.
+    if encounter and hidden and (kind == "elite" or kind == "rareelite") then return "encounter" end
+end
+local function isBoss()
+    local by = bossBy()
+    if by and current and not current.boss then
+        current.boss = by
+        Tracker.bosses[by] = (Tracker.bosses[by] or 0) + 1
+    end
+    return by ~= nil
+end
+
 function Tracker.Read()
     local class, now = RG.class, GetTime()
     model.combat = Ask("UnitAffectingCombat", "player") or false
@@ -273,7 +300,7 @@ function Tracker.Read()
     readBuffs()
     readDebuffs()
     local want = RG.db.cooldowns
-    model.big = want == "always" or want == "elite" and (BIG[Ask("UnitClassification", "target") or ""] or Ask("UnitIsPlayer", "target")) or false
+    model.big = want == "always" or want == "boss" and isBoss()
     model.openStealth = RG.db.stealth
     model.useVanish = RG.db.vanish and (Ask("IsInGroup") or false)
     class.Prepare(model, RG.db.backstab)
@@ -315,13 +342,15 @@ events:SetScript("OnEvent", function(_, event, unit, _, spell)
     elseif event == "NAME_PLATE_UNIT_ADDED" then
         local plate = Ask("C_NamePlate.GetNamePlateForUnit", unit)
         if plate then plateCount = plateCount + 1 plates[plate] = plateCount end
+    elseif event == "ENCOUNTER_START" then encounter = true
+    elseif event == "ENCOUNTER_END" or event == "PLAYER_ENTERING_WORLD" then encounter = false
     elseif event == "BAG_UPDATE_DELAYED" then Tracker.Items()
     else Tracker.Learn() if RG.RefreshSettings then RG.RefreshSettings() end end
 end)
 
 RG.OnStart(function()
     if not RG.class then return end
-    for _, event in ipairs({ "PLAYER_TARGET_CHANGED", "NAME_PLATE_UNIT_ADDED", "BAG_UPDATE_DELAYED", "SPELLS_CHANGED", "TRAIT_CONFIG_UPDATED", "ACTIVE_COMBAT_CONFIG_CHANGED", "PLAYER_EQUIPMENT_CHANGED", "PLAYER_LEVEL_UP" }) do
+    for _, event in ipairs({ "PLAYER_TARGET_CHANGED", "NAME_PLATE_UNIT_ADDED", "BAG_UPDATE_DELAYED", "ENCOUNTER_START", "ENCOUNTER_END", "PLAYER_ENTERING_WORLD", "SPELLS_CHANGED", "TRAIT_CONFIG_UPDATED", "ACTIVE_COMBAT_CONFIG_CHANGED", "PLAYER_EQUIPMENT_CHANGED", "PLAYER_LEVEL_UP" }) do
         pcall(events.RegisterEvent, events, event)
     end
     events:RegisterUnitEvent("UNIT_SPELLCAST_SUCCEEDED", "player")

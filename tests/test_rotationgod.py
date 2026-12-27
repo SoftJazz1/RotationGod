@@ -63,6 +63,19 @@ lua.execute('Sim.Wait(0.6)'); check('a missed Garrote is taken back', lua.eval('
 
 # Settings
 lua = start('Combat', kind='normal'); n = names(follow(lua, 30)); check('no big cooldowns on ordinary enemies', not {'BladeFlurry', 'AdrenalineRush', 'Vanish'} & set(n))
+BIG = {'BladeFlurry', 'AdrenalineRush', 'Vanish', 'Preparation', 'EluneLight', 'ColdBlood', 'Premeditation'}
+for spec in SPECS:
+    n = names(follow(start(spec, 'Game.group = true ', 'elite'), 45)); check(spec + ': none on elites, in a group either', not BIG & set(n) and len(n) > 15, BIG & set(n))
+n = names(follow(start('Combat', 'Game.group = true ', 'boss'), 45)); check('dungeon boss, an elite to the game: all of them', {'BladeFlurry', 'AdrenalineRush', 'Vanish'} <= set(n), n)
+lua = start('Combat', 'RotationGodDB = { cooldowns = "elite" } ', 'elite'); check('the old Elites setting becomes Bosses', lua.eval('RG.db.cooldowns') == 'boss' and 'BladeFlurry' not in names(follow(lua, 30)))
+FRAMES = 'Game.bossUnit = true local e, u = UnitExists, UnitIsUnit UnitExists = function(x) if x == "boss1" then return Game.bossUnit end return e(x) end UnitIsUnit = function(a, b) if b == "boss1" then if Game.same == "hidden" then return Hidden(true) end return Game.same end return u and u(a, b) end '
+def big(lua): lua.execute('Sim.Wait(0.3)'); return lua.eval('RG.Tracker.model.big')
+lua = start('Combat', FRAMES + 'Game.same = true UnitIsBossMob = nil ', 'elite'); check('boss frame: a boss without the boss check', big(lua) is True)
+lua.execute('Game.same = false'); check('an add beside the boss is not one', big(lua) is False)
+lua.execute('Game.same = "hidden"'); check('hidden, no encounter: not a boss', big(lua) is False)
+lua.execute('Sim.Fire("ENCOUNTER_START", 1)'); check('hidden, in an encounter: an elite counts', big(lua) is True)
+lua.execute('Sim.Fire("ENCOUNTER_END", 1)'); check('and stops when it ends', big(lua) is False)
+check('report says how bosses were noticed', 'Bosses noticed, and by what: boss frame 1' in lua.eval('RG.Report.Text()'))
 lua = start('Combat', 'RotationGodDB = { cooldowns = "always" } ', 'normal'); check('unless you ask', 'BladeFlurry' in names(follow(lua, 30)))
 lua = start('Combat', 'RotationGodDB = { cooldowns = "never" } '); check('or never', 'BladeFlurry' not in names(follow(lua, 30)))
 lua = start('Combat'); check('no Vanish alone', 'Vanish' not in C); lua = start('Combat', 'Game.group = true '); check('Vanish in a group', 'Vanish' in names(follow(lua, 45)))

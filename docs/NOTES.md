@@ -38,3 +38,7 @@ So the addon uses Shank only when none of its energy is lost, worked out from yo
 - Trees and builds: `ui/sim/talents/trees/rogue.json` and `ui/specs/rogue/dps/presets.ts`, same commit. The simulator offers these builds at 60. Which is best was not compared here.
 - The order while leveling is ours: main tree first, as deep as it already reaches.
 - Not confirmed in the game: free points from `C_Traits.GetTreeCurrencyInfo`, the marks on the talents page (`PlayerSpellsFrame.TalentsFrame`, Forever's client source).
+
+## Bosses (0.2.1)
+
+Big cooldowns, Vanish and Preparation are suggested on bosses only. A boss is what `UnitIsBossMob` says (the game's own target frame uses it), a world boss, or the unit in a boss frame. If the game hides whether your target is the one in the boss frame, any elite counts while an encounter runs. Not confirmed in game: which dungeon bosses `UnitIsBossMob` knows. The report lists how each boss was noticed.

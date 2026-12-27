@@ -1,6 +1,6 @@
 -- RotationGod only shows icons. It never casts, targets or presses anything.
 local NAME, RG = ...
-RG.VERSION = "0.2.0"
+RG.VERSION = "0.2.1"
 RG.classes = {}
 
 RG.DEFAULTS = {
@@ -11,7 +11,7 @@ RG.DEFAULTS = {
     grow = "RIGHT",
     alpha = 1,
     when = "target",     -- "target": something to attack, "combat": fights only, "always"
-    cooldowns = "elite", -- "elite": elites, bosses and players, "always", "never"
+    cooldowns = "boss",  -- "boss", "always", "never"
     stealth = true,      -- open from Stealth
     vanish = true,       -- Vanish for a second opener, in a group only
     items = true,        -- Thistle Tea
@@ -64,6 +64,8 @@ frame:SetScript("OnEvent", function()
     for key, value in pairs(RG.DEFAULTS) do
         if type(RG.db[key]) ~= type(value) then RG.db[key] = value end
     end
+    -- Until 0.2.1 this was "elite". Dungeons are full of those.
+    if RG.db.cooldowns == "elite" then RG.db.cooldowns = "boss" end
     local _, class = UnitClass("player")
     RG.class = RG.classes[class]
     RG.className = class
