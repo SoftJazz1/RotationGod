@@ -170,7 +170,7 @@ local function hide(v, hidden) if hidden then return setmetatable({}, box) end r
 
 ---------------------------------------------------------------------------------- the game
 -- A plain rogue game: energy, combo points, cooldowns and effects, kept apart from the addon's own rules.
-Game = { energy = 100, max = 100, cp = 0, buffs = {}, target = nil, cd = {}, known = {}, talents = {}, second = {}, trees = {}, free = 0, gcd = 0, combat = false, stealth = false, items = {}, group = false,
+Game = { energy = 100, max = 100, cp = 0, buffs = {}, target = nil, cd = {}, held = {}, known = {}, talents = {}, second = {}, trees = {}, free = 0, gcd = 0, combat = false, stealth = false, items = {}, group = false,
     hide = { power = false, points = false, auras = false, cooldowns = false, guid = false }, enemies = {}, gear = {}, keys = {}, bars = {}, plates = true, class = { "Rogue", "ROGUE", 4 }, usable = true }
 local function fight(k) return Game.hide[k] and (Game.combat or Game.dungeon and k == "guid") end
 function GetTime() return Sim.now end
@@ -211,7 +211,7 @@ C_Spell = {
         local e = Game.cd[id]
         local on, gcd = e and e[1] + e[2] > Sim.now, Game.gcd > Sim.now
         local start, length = on and e[1] or gcd and Game.gcd - 1 or 0, on and e[2] or gcd and 1 or 0
-        return { startTime = hide(start, fight("cooldowns")), duration = hide(length, fight("cooldowns")), isActive = on or gcd, isEnabled = true }
+        return { startTime = hide(start, fight("cooldowns")), duration = hide(length, fight("cooldowns")), isActive = not Game.held[id] and (on or gcd) or false, isEnabled = not Game.held[id] }
     end,
     IsSpellUsable = function(id) local c = Costs[id] or 0 return Game.energy >= c, Game.energy < c end,
     IsSpellInRange = function() return Game.near ~= false end,

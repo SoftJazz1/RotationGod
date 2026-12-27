@@ -204,6 +204,7 @@ local function onGlobal()
     end
 end
 
+local held = {}                                     -- used, but the cooldown only starts when the effect is gone
 local function readCooldowns(now)
     local global = onGlobal()
     for key, id in pairs(model.spell) do
@@ -213,7 +214,13 @@ local function readCooldowns(now)
             if type(info) == "table" then
                 local start, length, active = Plain(info.startTime), Plain(info.duration), Plain(info.isActive)
                 note("cooldowns", start ~= nil and length ~= nil)
-                if start and length then
+                local whole = type(spell.cooldown) == "function" and spell.cooldown(model) or spell.cooldown
+                if Plain(info.isEnabled) == false then
+                    held[key], model.cd[key] = true, now + whole
+                elseif held[key] and active and not start then
+                    held[key], model.cd[key] = nil, now + whole
+                elseif start and length then
+                    held[key] = nil
                     -- Anything this short is the global cooldown.
                     if length > 1.6 then model.cd[key] = start + length elseif now - (last.at[key] or -10) > 0.5 then model.cd[key] = nil end
                 elseif active == false and now - (last.at[key] or -10) > 0.5 then model.cd[key] = nil

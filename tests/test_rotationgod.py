@@ -170,6 +170,11 @@ for hidden in ('', HIDDEN % 'false'):
                 break end end
             end''')
         check('Shank says ready when it is' + tag, lua.eval('early == 0 and late == 0'), (lua.eval('early'), lua.eval('late')))
+for hidden in ('', HIDDEN % 'false'):
+    lua = start('Combat', hidden + 'Learn("ColdBlood") '); lua.execute('Press("Stealth") Press("Garrote") Sim.Wait(2) Game.cp = 3 Game.energy = 60 Press("SliceAndDice") Sim.Wait(1.1) Game.cp = 5 Game.energy = 30 Press("ColdBlood") seen, after = 0, nil for _ = 1, 40 do Sim.Wait(0.05) Game.cp = 5 Game.energy = 30 for _, p in ipairs(RG.plan) do if p.key == "coldBlood" then seen = seen + 1 end end end first = RG.plan[1].key')
+    check('Cold Blood is not suggested again while it waits' + (' (hidden)' if hidden else ''), lua.eval('seen') == 0 and 'Eviscerate' in lua.eval('Shown()'), (lua.eval('seen'), lua.eval('Shown()')))
+    lua.execute('Game.energy = 60 Press("Eviscerate") Sim.Wait(3)'); left = lua.eval('RG.Engine.Wait(RG.Tracker.model, "coldBlood")')
+    check('and its cooldown counts from the strike' + (' (hidden)' if hidden else ''), 176 < left < 178, left)
 # Talents: every build is legal, and from level 10 on the advice reaches it with every step allowed by the game's rules
 lua = start('Combat')
 check('every build has 51 points', lua.eval("""(function() for _, b in ipairs(RG.class.builds) do local n = 0 for d in b.points:gmatch("%d") do n = n + d end if n ~= 51 then return false end end return #RG.class.builds == 7 end)()"""))

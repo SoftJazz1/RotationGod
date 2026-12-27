@@ -9,13 +9,13 @@ Spells = {
     DeathMark = { id = 1325758, cost = 25, cd = 10, dot = 6, finish = true },
     Rupture = { id = 11275, cost = 25, dot = function(cp) return 6 + 2 * cp + 6 * (Game.talents[1329256] or 0) end, finish = true },
     SliceAndDice = { id = 6774, cost = 25, finish = true, run = function(cp) Game.buffs[6774] = Sim.now + (6 + 3 * cp) * (1 + 0.05 * (Game.talents[14165] or 0)) end },
-    Eviscerate = { id = 11300, cost = 35, finish = true, run = function() Game.buffs[14177] = nil end },
+    Eviscerate = { id = 11300, cost = 35, finish = true, run = function() Game.buffs[14177] = nil if Game.held[14177] then Game.held[14177] = nil Game.cd[14177] = { Sim.now, 180 } end end },
     GhostlyStrike = { id = 14278, cost = 40, cp = 1, cd = 20, run = function() Game.buffs[1329326] = Sim.now + 7 end },
     Hemorrhage = { id = 16511, cost = 35, cp = 1, dot = 15 },
     Mutilate = { id = 1241584, cost = 60, cp = 2 },
     Backstab = { id = 11281, cost = 60, cp = 1 },
     SinisterStrike = { id = 11294, cost = 45, cp = 1 },
-    ColdBlood = { id = 14177, free = true, cd = 180, run = function() Game.buffs[14177] = Sim.now + 3600 end },
+    ColdBlood = { id = 14177, free = true, cd = 180, run = function() Game.buffs[14177] = Sim.now + 3600 Game.held[14177] = true end },
     BladeFlurry = { id = 13877, cost = 25, cd = 120, run = function() Game.buffs[13877] = Sim.now + 15 end },
     AdrenalineRush = { id = 13750, cd = 300, run = function() Game.buffs[13750] = Sim.now + 15 end },
     EluneLight = { id = 1259799, free = true, cd = 180, run = function() Game.buffs[1259799] = Sim.now + 15 end },
@@ -60,6 +60,7 @@ function Target(e) Game.target = e Game.cp = 0 Sim.Fire("PLAYER_TARGET_CHANGED")
 function Press(name, miss)
     local s = Spells[name]
     assert(Game.known[s.id], "don't know " .. name)
+    assert(not Game.held[s.id], name .. " is already waiting to be used")
     assert(not (Game.cd[s.id] and Game.cd[s.id][1] + Game.cd[s.id][2] > Sim.now + 0.001), name .. " is on cooldown")
     assert(s.free or Game.gcd <= Sim.now + 0.001, name .. " during the global cooldown")
     assert(Game.energy + 0.001 >= (Costs[s.id] or 0), name .. " without energy")
