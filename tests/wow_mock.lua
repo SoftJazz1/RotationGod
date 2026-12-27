@@ -183,6 +183,7 @@ function UnitCanAttack() return Game.target ~= nil and not Game.target.friend en
 function UnitIsDeadOrGhost(u) return u == "target" and Game.target ~= nil and Game.target.dead or false end
 function UnitAffectingCombat() return Game.combat end
 function UnitClassification() local k = Game.target and Game.target.kind or "normal" return k == "boss" and "elite" or k end
+function UnitCreatureType() local t = Game.target if t then return hide("", fight("guid")), hide(t.type or 7, fight("guid")) end end
 function UnitIsBossMob() return Game.target ~= nil and Game.target.kind == "boss" end
 function UnitIsPlayer() return false end
 function IsInGroup() return Game.group end

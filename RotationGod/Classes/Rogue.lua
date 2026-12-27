@@ -57,7 +57,8 @@ local function Discount(s, key, cost)
 end
 
 local function useSlice(s) return T(s, "improvedSliceAndDice") >= 3 end
-local function openWounds(s) return T(s, "bloodSplatter") > 0 or T(s, "hemorrhage") > 0 end
+-- s.noBleed: the enemy is immune to bleeds. Then Garrote, Rupture and what only serves them are out.
+local function openWounds(s) return not s.noBleed and (T(s, "bloodSplatter") > 0 or T(s, "hemorrhage") > 0) end
 local function marks(s) return s.known.deathMark or false end
 local function eurekaNow(s)
     return s.big and Ready(s, "eureka") and (not s.known.adrenalineRush or Buff(s, "adrenalineRush") > 0 or Wait(s, "adrenalineRush") > 120)
@@ -65,23 +66,23 @@ end
 -- The simulator saves energy for Ghostly Strike and a second Garrote when Garrote is about to end.
 -- Ours: only while Ghostly Strike will be ready in time. There, it always is. On a fresh enemy it may not be.
 local function saving(s)
-    return s.known.ghostlyStrike and s.known.garrote and Debuff(s, "garrote") < 6 and Wait(s, "ghostlyStrike") <= math.max(6, Debuff(s, "garrote")) and s.energy < 75
+    return not s.noBleed and s.known.ghostlyStrike and s.known.garrote and Debuff(s, "garrote") < 6 and Wait(s, "ghostlyStrike") <= math.max(6, Debuff(s, "garrote")) and s.energy < 75
 end
 
 local list = {
     -- Ours: open from Stealth. Sites that show the simulator's result do the same.
     { "stealth", when = function(s) return s.openStealth and not s.combat end },
     { "premeditation", big = true, when = function(s) return s.stealth and not s.combat and s.cp <= 3 end },
-    { "garrote", when = function(s) return s.cp < 5 and Debuff(s, "garrote") == 0 end },
+    { "garrote", when = function(s) return not s.noBleed and s.cp < 5 and Debuff(s, "garrote") == 0 end },
     -- Ours: in a group only. Alone, Vanish ends the fight.
     { "vanish", big = true, when = function(s)
-        if not s.useVanish or not s.combat or s.stealth or not s.known.garrote or Debuff(s, "garrote") > 0 or s.t - (s.fought or s.t) < 1 then return false end
+        if s.noBleed or not s.useVanish or not s.combat or s.stealth or not s.known.garrote or Debuff(s, "garrote") > 0 or s.t - (s.fought or s.t) < 1 then return false end
         return s.cp < 5 and s.energy >= E.Cost(RG.classes.ROGUE, s, "garrote")
             or s.known.ghostlyStrike and Wait(s, "ghostlyStrike") > 0 and Buff(s, "ghostly") == 0
     end },
     { "preparation", big = true, when = function(s)
         for _, key in ipairs({ "ghostlyStrike", "premeditation", "coldBlood", "bladeFlurry" }) do if Ready(s, key) then return false end end
-        return s.combat and s.energy <= 75 and not Ready(s, "shank") and (not marks(s) or Debuff(s, "rupture") > 0)
+        return s.combat and s.energy <= 75 and not Ready(s, "shank") and (not marks(s) or s.noBleed or Debuff(s, "rupture") > 0)
     end },
     { "bloodFury", big = true, when = function(s) return s.combat and (not s.known.bladeFlurry or Buff(s, "bladeFlurry") > 0 or Ready(s, "bladeFlurry")) end },
     { "bladeFlurry", big = true, when = function(s) return s.combat and (Buff(s, "sliceAndDice") > 0 or Debuff(s, "deathMark") > 0 or Buff(s, "bloodFury") > 0) end },
@@ -107,11 +108,12 @@ local list = {
     { "eviscerate", when = function(s)
         if not (s.cp >= 5 or s.cp >= 4 and s.useBackstab or s.cp >= 3 and s.known.mutilate or Buff(s, "coldBlood") > 0) then return false end
         if T(s, "flawlessExecution") > 0 then return true end
-        if marks(s) then return false end
+        -- Ours: without Rupture there are points to spare between Death Marks (docs/NOTES.md).
+        if marks(s) then return s.noBleed and s.cp >= 5 end
         -- Ours: Serrated Blades only waits for Rupture when this list would use Rupture.
         return T(s, "serratedBlades") == 0 or not (s.known.rupture and openWounds(s)) or Debuff(s, "rupture") >= 3
     end },
-    { "ghostlyStrike", when = function(s) return s.cp < 5 and Debuff(s, "garrote") <= 4 end },
+    { "ghostlyStrike", when = function(s) return not (s.noBleed and s.known.hemorrhage) and s.cp < 5 and Debuff(s, "garrote") <= 4 end },
     { "hemorrhage", when = function(s) return s.useBackstab and Debuff(s, "hemorrhage") == 0 and s.cp < 5 end },
     { "backstab", when = function(s) return s.useBackstab and s.cp < 5 and Buff(s, "ghostly") == 0 end },
     { "mutilate", when = function(s) return s.cp < 5 end },

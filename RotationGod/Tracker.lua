@@ -120,6 +120,13 @@ local function targetKey()
     end
 end
 
+-- The creature's number is in its identity too.
+local function creatureID()
+    local guid = Ask("UnitGUID", "target")
+    local kind, id = (guid or ""):match("^(%a+)%-%d+%-%d+%-%d+%-%d+%-(%d+)%-")
+    if kind == "Creature" or kind == "Vehicle" then return tonumber(id) end
+end
+
 local function pickTarget(now)
     if not Ask("UnitExists", "target") then current = nil return end
     local key = targetKey()
@@ -129,6 +136,8 @@ local function pickTarget(now)
     if key then memory[key] = current end
     current.seen = now
     Tracker.changed = false
+    if not current.id then current.id = Ask("UnitCreatureID", "target") or creatureID() end
+    if not current.type then current.type = select(2, Ask("UnitCreatureType", "target")) end
 end
 
 ---------------------------------------------------------------------------------- reading
@@ -242,6 +251,40 @@ local function readDebuffs()
     end
 end
 
+-- Bleeds. Every mechanical is immune to them. Others say so when a bleed hits them, and are remembered.
+local MECHANICAL = 9
+local BLEEDS = { garrote = true, rupture = true }
+local bleed, shrug                                  -- your latest bleed, and the latest "immune" without one
+local function noBleed(now)
+    local e = current
+    if not e then return false end
+    return e.type == MECHANICAL or e.id and RG.db.noBleed[e.id] or (e.immune or 0) > now
+end
+local function immune(now)
+    -- It may only be shielded for a moment, so it's remembered once something else does hurt it.
+    current.immune, current.unsure = now + 15, now + 6
+    current.debuff.garrote, current.debuff.rupture = nil, nil
+    bleed, shrug = nil, nil
+    Tracker.immunes = (Tracker.immunes or 0) + 1
+end
+-- The word can come just before the game reports your cast, or just after.
+local function onBleed(now)
+    if shrug and shrug.enemy == current and now - shrug.t < 0.3 then immune(now) else bleed = { t = now, enemy = current } end
+end
+local function onHit(what, school)
+    local now = GetTime()
+    if school ~= 1 or not current then return end
+    if what == "IMMUNE" then
+        if bleed and bleed.enemy == current and now - bleed.t < 0.8 then immune(now) else shrug = { t = now, enemy = current } end
+    elseif what == "WOUND" and current.unsure then
+        if now <= current.unsure then
+            current.immune = math.huge
+            if current.id then RG.db.noBleed[current.id] = true end
+        end
+        current.unsure = nil
+    end
+end
+
 -- A strike that missed leaves the combo points as they were.
 local function checkMiss(now)
     if not pending or now < pending.t + 0.4 then return end
@@ -255,6 +298,11 @@ local function checkMiss(now)
         p.enemy.debuff = p.debuff
         model.buff.sliceAndDice, model.buff.ghostly = p.slice, p.ghostly
         Tracker.misses = (Tracker.misses or 0) + 1
+    end
+    -- In case the game never says "immune": three bleeds in a row that did nothing are enough for this enemy.
+    if BLEEDS[p.key] then
+        p.enemy.failed = missed and (p.enemy.failed or 0) + 1 or 0
+        if p.enemy.failed >= 3 then p.enemy.immune = math.huge end
     end
 end
 
@@ -301,6 +349,7 @@ function Tracker.Read()
     readDebuffs()
     local want = RG.db.cooldowns
     model.big = want == "always" or want == "boss" and isBoss()
+    model.noBleed = noBleed(now)
     model.openStealth = RG.db.stealth
     model.useVanish = RG.db.vanish and (Ask("IsInGroup") or false)
     class.Prepare(model, RG.db.backstab)
@@ -320,22 +369,25 @@ local function onCast(id)
     if now > model.t then Engine.Pass(model, now - model.t) model.t = now end
     model.cp = owner == current and points or 0
     if current then model.debuff = current.debuff end
-    pending = current and spell.cost and { t = now, enemy = current, before = model.cp, finisher = spell.finisher, builder = spell.points and not spell.finisher and key ~= "shank",
+    pending = current and spell.cost and { key = key, t = now, enemy = current, before = model.cp, finisher = spell.finisher, builder = spell.points and not spell.finisher and key ~= "shank",
         debuff = {}, slice = model.buff.sliceAndDice, ghostly = model.buff.ghostly } or nil
     if pending then for k, v in pairs(current.debuff) do pending.debuff[k] = v end end
     last.t, last.energy, last.points, last.at[key] = now, Tracker.energyRead, Tracker.pointsRead, now
     Engine.Cast(class, model, key)
     points, owner = model.cp, current
+    if BLEEDS[key] and current then onBleed(now) end
     -- Relentless Strikes is certain at five points with all its ranks.
     if spell.finisher and pending and pending.before >= 5 and (model.talent.relentlessStrikes or 0) >= 5 then model.energy = math.min(model.maxEnergy, model.energy + 25) end
 end
 
 local events = CreateFrame("Frame")
 Tracker.events = events
-events:SetScript("OnEvent", function(_, event, unit, _, spell)
+events:SetScript("OnEvent", function(_, event, unit, what, spell, _, school)
     if event == "UNIT_SPELLCAST_SUCCEEDED" then
         onCast(spell)
         if RG.Update then RG.Update(true) end
+    elseif event == "UNIT_COMBAT" then
+        if RG.Readable(what) and RG.Readable(school) then onHit(what, school) end
     elseif event == "PLAYER_TARGET_CHANGED" then
         Tracker.changed = true
         if RG.Update then RG.Update(true) end
@@ -354,6 +406,7 @@ RG.OnStart(function()
         pcall(events.RegisterEvent, events, event)
     end
     events:RegisterUnitEvent("UNIT_SPELLCAST_SUCCEEDED", "player")
+    pcall(events.RegisterUnitEvent, events, "UNIT_COMBAT", "target")
     Tracker.changed = true
     Tracker.Learn()
 end)

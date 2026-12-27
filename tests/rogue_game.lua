@@ -71,6 +71,16 @@ function Press(name, miss)
     if s.cost then Game.stealth, Game.combat = false, true end
     if not miss then
         local cp = Game.cp
+        local bleeds = name == "Garrote" or name == "Rupture"
+        if bleeds then Game.bleeds = (Game.bleeds or 0) + 1 end
+        if bleeds and Game.target.immune then
+            local function word() if not Game.silent then Sim.Fire("UNIT_COMBAT", "target", "IMMUNE", "", 0, 1) end end
+            if not Game.late then word() end
+            Sim.Fire("UNIT_SPELLCAST_SUCCEEDED", "player", "cast", s.id)
+            if Game.late then word() end
+            return
+        end
+        if not Game.shielded then Sim.Fire("UNIT_COMBAT", "target", "WOUND", "", 100, 1) end
         if s.finish then Game.cp = 0 end
         if s.dot then Game.target.auras[s.id] = Sim.now + (type(s.dot) == "function" and s.dot(cp) or name == "Garrote" and 18 + 9 * (Game.talents[1329256] or 0) or s.dot) end
         if s.run then s.run(cp) end

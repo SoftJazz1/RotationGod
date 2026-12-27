@@ -1,6 +1,6 @@
 -- RotationGod only shows icons. It never casts, targets or presses anything.
 local NAME, RG = ...
-RG.VERSION = "0.2.1"
+RG.VERSION = "0.2.2"
 RG.classes = {}
 
 RG.DEFAULTS = {
@@ -66,6 +66,8 @@ frame:SetScript("OnEvent", function()
     end
     -- Until 0.2.1 this was "elite". Dungeons are full of those.
     if RG.db.cooldowns == "elite" then RG.db.cooldowns = "boss" end
+    -- Creatures that turned out to be immune to bleeds, by the game's number for them.
+    if type(RG.db.noBleed) ~= "table" then RG.db.noBleed = {} end
     local _, class = UnitClass("player")
     RG.class = RG.classes[class]
     RG.className = class

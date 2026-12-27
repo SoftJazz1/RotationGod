@@ -50,6 +50,9 @@ function Report.Text()
     local bosses = {}
     for by, n in pairs(T.bosses) do bosses[#bosses + 1] = by .. " " .. n end
     table.sort(bosses)
+    local immune = 0
+    for _ in pairs(RG.db.noBleed) do immune = immune + 1 end
+    add("Immune to bleeds: noticed %d times, %d creatures remembered", T.immunes or 0, immune)
     add("Bosses noticed, and by what: %s", #bosses > 0 and table.concat(bosses, ", ") or "none")
     add("")
     add("Casts that matched the big icon: %d of %d. Misses noticed: %d", Report.hits, Report.total, T.misses or 0)

@@ -61,6 +61,28 @@ lua = start('Subtlety', HIDDEN % 'false'); lua.execute('Press("Stealth") Sim.Wai
 check('Garrote counted at once', lua.eval('RG.Engine.Debuff(RG.Tracker.model, "garrote") > 0'))
 lua.execute('Sim.Wait(0.6)'); check('a missed Garrote is taken back', lua.eval('RG.Engine.Debuff(RG.Tracker.model, "garrote") == 0 and RG.Tracker.misses == 1'))
 
+# Immune to bleeds
+def immune(spec, setup='', more=''):
+    lua = start(spec, setup); lua.execute('One = Enemy("normal") One.guid = "Creature-0-1-2-3-777-0A" %s Target(One) Sim.Wait(0.2)' % more); return lua
+for spec in SPECS:
+    lua = immune(spec, more='One.type = 9'); log = follow(lua, 40); n = names(log); idle = max(b[1] - a[1] for a, b in zip(log, log[1:]))
+    check(spec + ': no bleeds on a mechanical', not {'Garrote', 'Rupture'} & set(n) and idle < 7 and len(n) > 12, (n[:12], idle))
+    lua = immune(spec, 'Game.group = true RotationGodDB = { cooldowns = "always" } ', 'One.immune = true'); n = names(follow(lua, 40))
+    check(spec + ': immune: one bleed, then none, and no Vanish for it', lua.eval('Game.bleeds') == 1 and 'Vanish' not in n[2:], (lua.eval('Game.bleeds'), n))
+    check(spec + ': remembered', lua.eval('RotationGodDB.noBleed[777]') is True)
+lua.execute('Two = Enemy("normal") Two.guid = "Creature-0-1-2-3-777-0B" Two.immune = true Game.bleeds = 0 Target(Two) Game.combat = false Game.stealth = false Sim.Wait(6)')
+follow(lua, 20); check('the next one of its kind: none at all', lua.eval('Game.bleeds') == 0)
+lua.execute('Three = Enemy("normal") Three.guid = "Creature-0-1-2-3-778-0C" Target(Three) Game.combat = false Sim.Wait(12)'); check('others still get Garrote', 'Garrote' in names(follow(lua, 15)))
+n = names(follow(immune('Subtlety', more='One.type = 9'), 40)); check('Subtlety without bleeds: Eviscerate with the spare points, no Ghostly Strike', {'Eviscerate', 'DeathMark', 'Hemorrhage'} <= set(n) and 'GhostlyStrike' not in n, n)
+lua = immune('Subtlety', 'RotationGodDB = { noBleed = { [777] = true } } '); check('known from an earlier day', not {'Garrote', 'Rupture'} & set(names(follow(lua, 15))))
+def shield(lua): lua.execute('Press("Stealth") Sim.Wait(0.2) Sim.Fire("UNIT_SPELLCAST_SUCCEEDED", "player", "cast", 11290) Sim.Fire("UNIT_COMBAT", "target", "IMMUNE", "", 0, 1) Sim.Wait(0.2)')
+lua = immune('Subtlety'); shield(lua); check('immune: at once', lua.eval('RG.Tracker.model.noBleed') is True)
+lua.execute('Sim.Wait(12) Sim.Fire("UNIT_COMBAT", "target", "WOUND", "", 5, 1) Sim.Wait(4)'); check('only shielded for a while: not remembered', lua.eval('not RG.Tracker.model.noBleed and next(RotationGodDB.noBleed) == nil'))
+lua = immune('Subtlety'); lua.execute('Sim.Fire("UNIT_SPELLCAST_SUCCEEDED", "player", "cast", 11290) Sim.Fire("UNIT_COMBAT", "target", "IMMUNE", "", 0, 4) Sim.Wait(0.2)'); check("someone else's fire doing nothing says nothing about bleeds", not lua.eval('RG.Tracker.model.noBleed'))
+lua = immune('Subtlety', HIDDEN % 'false', 'One.immune = true'); follow(lua, 30); check('works with values hidden', lua.eval('Game.bleeds') == 1 and lua.eval('RG.Tracker.model.noBleed') is True, lua.eval('Game.bleeds'))
+lua = immune('Subtlety', 'Game.late = true ', 'One.immune = true'); follow(lua, 30); check('the word after the cast', lua.eval('Game.bleeds') == 1 and lua.eval('RotationGodDB.noBleed[777]') is True, lua.eval('Game.bleeds'))
+lua = immune('Subtlety', 'Game.silent = true ', 'One.immune = true'); follow(lua, 90); check('and gives up by itself if the game says nothing', lua.eval('Game.bleeds') <= 4, lua.eval('Game.bleeds'))
+check('report counts them', 'Immune to bleeds: noticed 0 times, 0 creatures' in lua.eval('RG.Report.Text()'))
 # Settings
 lua = start('Combat', kind='normal'); n = names(follow(lua, 30)); check('no big cooldowns on ordinary enemies', not {'BladeFlurry', 'AdrenalineRush', 'Vanish'} & set(n))
 BIG = {'BladeFlurry', 'AdrenalineRush', 'Vanish', 'Preparation', 'EluneLight', 'ColdBlood', 'Premeditation'}

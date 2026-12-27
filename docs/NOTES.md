@@ -42,3 +42,12 @@ So the addon uses Shank only when none of its energy is lost, worked out from yo
 ## Bosses (0.2.1)
 
 Big cooldowns, Vanish and Preparation are suggested on bosses only. A boss is what `UnitIsBossMob` says (the game's own target frame uses it), a world boss, or the unit in a boss frame. If the game hides whether your target is the one in the boss frame, any elite counts while an encounter runs. Not confirmed in game: which dungeon bosses `UnitIsBossMob` knows. The report lists how each boss was noticed.
+
+## Immune to bleeds (0.2.2)
+
+- Mechanicals: always. In the public CMaNGOS Classic database (1.12) all 106 are. Of elementals 21%, of undead 35%, of the rest next to none, so those are learned instead of assumed. No creature list was copied from it.
+- Learned from `UNIT_COMBAT` with IMMUNE and school 1 around your own Garrote or Rupture. Saved by creature number once something physical hurts it within 6 seconds, so a passing shield is not saved. Not confirmed in game: that the event comes for a bleed, and whether before or after the cast.
+- Without that word: three bleeds in a row that did nothing, for that enemy only.
+- Then out: Garrote, Rupture, Vanish for Garrote, and Ghostly Strike for those with Hemorrhage. Death Mark builds use Eviscerate at five points.
+
+Simulator, Death Mark build, bleeds taken out of the list, 90 seconds (+-0.4): all bleeds 581; none and nothing for spare points 313; Eviscerate at five points 331; that without Ghostly Strike 342 (measured with Eviscerate held for 4 seconds before Death Mark, itself 330).
