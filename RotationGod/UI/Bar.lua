@@ -108,9 +108,9 @@ local function draw(plan)
             f.icon:SetTexture(picture(step.key))
             f.key:SetText(RG.db.keys and keyFor(step.key) or "")
             -- The big icon says how long until it can go, but not for the last moment of a global cooldown.
-            -- The others say how long their own cooldown still runs.
-            local short = (i == 1 and step.wait or step.ready) > 1.05
-            f.wait:SetText(not short and "" or i == 1 and ("%.1f"):format(step.wait) or ("%d"):format(math.ceil(step.ready)))
+            -- An ability's own cooldown counts down to the end, on every icon.
+            local short = step.ready > 0.05 or i == 1 and step.wait > 1.05
+            f.wait:SetText(not short and "" or i == 1 and ("%.1f"):format(math.max(step.wait, step.ready)) or ("%d"):format(math.ceil(step.ready)))
             local far = i == 1 and Ask("C_Spell.IsSpellInRange", RG.Tracker.model.spell[step.key] or 0, "target") == false
             if far then f.icon:SetVertexColor(1, 0.45, 0.45, 1)
             elseif short then f.icon:SetVertexColor(0.55, 0.55, 0.6, 1)
@@ -142,7 +142,7 @@ function RG.ResetPlace() RG.db.at = nil place() end
 
 RG.OnStart(function()
     bar = CreateFrame("Frame", "RotationGodBar", UIParent)
-    RG.bar = bar
+    RG.bar, RG.icons = bar, icons
     bar:SetFrameStrata("MEDIUM")
     bar:SetMovable(true)
     bar:SetClampedToScreen(true)

@@ -67,7 +67,7 @@ function Press(name, miss)
     assert(not s.finish or Game.cp > 0, name .. " without combo points")
     Game.energy = Game.energy - (Costs[s.id] or 0)
     if not s.free then Game.gcd = Sim.now + 1 end
-    if s.cd then Game.cd[s.id] = { Sim.now, name == "Shank" and 10 - 0.5 * (Game.talents[1329284] or 0) or s.cd } end
+    if s.cd then Game.cd[s.id] = { Sim.now, name == "Shank" and 10 - 0.4 * (Game.talents[1329284] or 0) + (Game.slow or 0) or s.cd } end
     if s.cost then Game.stealth, Game.combat = false, true end
     if not miss then
         local cp = Game.cp

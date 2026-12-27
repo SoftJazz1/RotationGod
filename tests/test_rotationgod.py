@@ -154,8 +154,22 @@ for spec in SPECS:
     lua = start(spec, 'Game.waste = 0 Game.shanks = 0 '); lua.execute("""local run = Spells.Shank.run Spells.Shank.run = function(...) local gain = 25 + 3 * (Game.talents[1329284] or 0) Game.shanks = Game.shanks + 1 Game.waste = math.max(Game.waste, Game.energy + gain - Game.max) return run(...) end""")
     follow(lua, 60); check(spec + ': Shank used, nothing lost', lua.eval('Game.shanks > 3 and Game.waste <= 1'), (lua.eval('Game.shanks'), lua.eval('Game.waste')))
 lua = start('Combat', 'RotationGodDB = { upcoming = 6 } '); lua.execute('Press("Shank") Game.energy = 40 Sim.Wait(0.3) at = nil for i, p in ipairs(RG.plan) do if p.key == "shank" then at = i end end if at then ready = RG.plan[at].ready end')
-check('Shank on cooldown shows its seconds', lua.eval('at ~= nil and at > 1 and ready > 5 and ready < 7.5'), (lua.eval('at'), lua.eval('ready')))
+check('Shank on cooldown shows its seconds', lua.eval('at ~= nil and at > 1 and ready > 5 and ready < 8'), (lua.eval('at'), lua.eval('ready')))
 
+for hidden in ('', HIDDEN % 'false'):
+    for slow in (0, 1.5):
+        tag = '%s, %.1fs longer than known' % (' hidden' if hidden else '', slow)
+        lua = start('Combat', hidden + 'RotationGodDB = { upcoming = 6 } Game.slow = %s ' % slow); lua.execute('''Press("Shank") early, late, number, big = 0, 0, 0, 0
+            for _ = 1, 240 do Sim.Wait(0.05) Game.energy = 40
+                local left = Game.cd[1329549][1] + Game.cd[1329549][2] - Sim.now
+                for i, p in ipairs(RG.plan or {}) do if p.key == "shank" then
+                    local f = RG.icons[i]
+                    local text = f.wait:GetText() or ""
+                    if left > 0.25 and text == "" then early = math.max(early, left) end
+                    if left < -0.35 and text ~= "" then late = math.max(late, -left) end
+                break end end
+            end''')
+        check('Shank says ready when it is' + tag, lua.eval('early == 0 and late == 0'), (lua.eval('early'), lua.eval('late')))
 # Talents: every build is legal, and from level 10 on the advice reaches it with every step allowed by the game's rules
 lua = start('Combat')
 check('every build has 51 points', lua.eval("""(function() for _, b in ipairs(RG.class.builds) do local n = 0 for d in b.points:gmatch("%d") do n = n + d end if n ~= 51 then return false end end return #RG.class.builds == 7 end)()"""))

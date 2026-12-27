@@ -193,7 +193,19 @@ local function readCosts()
     end
 end
 
+-- Whether a cooldown runs is never hidden, but the global cooldown counts as one. An ability with no cooldown of its own tells.
+local function onGlobal()
+    for key, id in pairs(model.spell) do
+        local spell = RG.class.spells[key]
+        if not spell.cooldown and not spell.offGCD and not spell.item then
+            local info = Ask("C_Spell.GetSpellCooldown", id)
+            if type(info) == "table" and RG.Readable(info.isActive) then return info.isActive end
+        end
+    end
+end
+
 local function readCooldowns(now)
+    local global = onGlobal()
     for key, id in pairs(model.spell) do
         local spell = RG.class.spells[key]
         if spell.cooldown then
@@ -204,7 +216,13 @@ local function readCooldowns(now)
                 if start and length then
                     -- Anything this short is the global cooldown.
                     if length > 1.6 then model.cd[key] = start + length elseif now - (last.at[key] or -10) > 0.5 then model.cd[key] = nil end
-                elseif active == false and now - (last.at[key] or -10) > 0.5 then model.cd[key] = nil end
+                elseif active == false and now - (last.at[key] or -10) > 0.5 then model.cd[key] = nil
+                -- Still running, though it should be over by now: not ready, however long it takes.
+                elseif active and (spell.offGCD or global == false) and (model.cd[key] or 0) <= now then
+                    model.cd[key] = now + 0.2
+                    Tracker.longer = Tracker.longer or {}
+                    Tracker.longer[key] = math.max(Tracker.longer[key] or 0, now - (last.at[key] or now))
+                end
             end
         end
     end

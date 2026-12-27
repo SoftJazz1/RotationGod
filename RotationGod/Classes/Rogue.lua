@@ -22,7 +22,7 @@ local spells = {
         for _, key in ipairs({ "coldBlood", "premeditation", "vanish", "ghostlyStrike", "bladeFlurry", "adrenalineRush", "shank" }) do s.cd[key] = nil end
     end },
     shank = { ids = { 1329283, 1329549 }, cost = 5, breaksStealth = true,
-        cooldown = function(s) return 10 - 0.5 * T(s, "flashOfSteel") end,
+        cooldown = function(s) return 10 - 0.4 * T(s, "flashOfSteel") end,
         points = function(s) return T(s, "bootKnife") >= 5 and 2 or 0 end,
         effect = function(s)
             s.energy = s.energy + shankEnergy(s)
