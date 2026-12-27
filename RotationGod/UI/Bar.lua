@@ -1,0 +1,165 @@
+-- The icons: one big one for now, smaller ones for what comes after. Drag them while the settings are open.
+local _, RG = ...
+local Ask = RG.Ask
+local FONT = "Interface\\AddOns\\RotationGod\\Media\\Fonts\\Inter-SemiBold.ttf"
+local WHITE = "Interface\\Buttons\\WHITE8X8"
+local GAP, MOST = 6, 6
+local bar, icons = nil, {}
+
+local function newIcon(i)
+    local f = CreateFrame("Frame", nil, bar)
+    f.edge = f:CreateTexture(nil, "BACKGROUND")
+    f.edge:SetTexture(WHITE)
+    f.edge:SetPoint("TOPLEFT", f, "TOPLEFT", 0, 0)
+    f.edge:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", 0, 0)
+    f.back = f:CreateTexture(nil, "BORDER")
+    f.back:SetTexture(WHITE)
+    f.back:SetVertexColor(0.067, 0.071, 0.094, 1)
+    f.icon = f:CreateTexture(nil, "ARTWORK")
+    f.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+    local edge = i == 1 and 2 or 1
+    f.back:SetPoint("TOPLEFT", f, "TOPLEFT", edge, -edge)
+    f.back:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -edge, edge)
+    f.icon:SetPoint("TOPLEFT", f, "TOPLEFT", edge + 1, -edge - 1)
+    f.icon:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -edge - 1, edge + 1)
+    if i == 1 then f.edge:SetVertexColor(0.412, 0.655, 1, 1) else f.edge:SetVertexColor(0.188, 0.212, 0.255, 1) end
+    f.key = f:CreateFontString(nil, "OVERLAY")
+    f.key:SetPoint("TOPRIGHT", f, "TOPRIGHT", -edge - 2, -edge - 2)
+    f.wait = f:CreateFontString(nil, "OVERLAY")
+    f.wait:SetPoint("BOTTOM", f, "BOTTOM", 0, edge + 2)
+    for _, text in ipairs({ f.key, f.wait }) do text:SetFont(FONT, 12, "OUTLINE") text:SetTextColor(0.945, 0.953, 0.969, 1) end
+    return f
+end
+
+function RG.Layout()
+    if not bar then return end
+    local db = RG.db
+    local count, small = db.upcoming + 1, math.floor(db.size * db.small + 0.5)
+    local sideways = db.grow == "RIGHT" or db.grow == "LEFT"
+    local long = db.size + db.upcoming * (small + GAP)
+    bar:SetSize(sideways and long or db.size, sideways and db.size or long)
+    bar:SetAlpha(db.alpha)
+    for i = 1, MOST + 1 do
+        local f = icons[i] or newIcon(i)
+        icons[i] = f
+        local size, at = i == 1 and db.size or small, i == 1 and 0 or db.size + GAP + (i - 2) * (small + GAP)
+        f:SetSize(size, size)
+        f:ClearAllPoints()
+        if db.grow == "RIGHT" then f:SetPoint("LEFT", bar, "LEFT", at, 0)
+        elseif db.grow == "LEFT" then f:SetPoint("RIGHT", bar, "RIGHT", -at, 0)
+        elseif db.grow == "UP" then f:SetPoint("BOTTOM", bar, "BOTTOM", 0, at)
+        else f:SetPoint("TOP", bar, "TOP", 0, -at) end
+        f.key:SetFont(FONT, math.max(9, math.floor(size * 0.24)), "OUTLINE")
+        f.wait:SetFont(FONT, math.max(9, math.floor(size * 0.27)), "OUTLINE")
+        f:SetShown(i <= count)
+    end
+    -- Clicks go through the icons, except while the settings are open.
+    bar:EnableMouse(RG.SettingsShown and RG.SettingsShown() or false)
+end
+
+---------------------------------------------------------------------------------- key bindings
+local PAGES = { [0] = "ACTIONBUTTON", [2] = "MULTIACTIONBAR3BUTTON", [3] = "MULTIACTIONBAR4BUTTON", [4] = "MULTIACTIONBAR2BUTTON", [5] = "MULTIACTIONBAR1BUTTON",
+    [6] = "ACTIONBUTTON", [7] = "ACTIONBUTTON", [8] = "ACTIONBUTTON", [9] = "ACTIONBUTTON", [12] = "MULTIACTIONBAR5BUTTON", [13] = "MULTIACTIONBAR6BUTTON", [14] = "MULTIACTIONBAR7BUTTON" }
+local bound = {}
+function RG.ForgetKeys() bound = {} end
+local function keyFor(key)
+    if bound[key] ~= nil then return bound[key] end
+    local id, text = RG.Tracker.model.spell[key], ""
+    for _, slot in ipairs(id and Ask("C_ActionBar.FindSpellActionButtons", id) or {}) do
+        local page = PAGES[math.floor((slot - 1) / 12)]
+        local pressed = page and Ask("GetBindingKey", page .. ((slot - 1) % 12 + 1))
+        if pressed then
+            text = pressed:gsub("SHIFT%-", "S"):gsub("CTRL%-", "C"):gsub("ALT%-", "A"):gsub("MOUSEWHEELUP", "WU"):gsub("MOUSEWHEELDOWN", "WD"):gsub("BUTTON", "M"):gsub("NUMPAD", "N")
+            if #text > 4 then text = text:sub(1, 4) end
+            break
+        end
+    end
+    bound[key] = text
+    return text
+end
+
+local pictures = {}
+local function picture(key)
+    if pictures[key] then return pictures[key] end
+    local spell = RG.class.spells[key]
+    local icon
+    if spell.item and C_Item and C_Item.GetItemInfoInstant then icon = select(5, C_Item.GetItemInfoInstant(spell.item))
+    else icon = Ask("C_Spell.GetSpellTexture", RG.Tracker.model.spell[key] or spell.ids[1]) end
+    pictures[key] = icon
+    return icon
+end
+
+---------------------------------------------------------------------------------- showing it
+local function wanted()
+    if not RG.class or not RG.db.shown then return false end
+    if RG.SettingsShown and RG.SettingsShown() then return true end
+    if Ask("UnitIsDeadOrGhost", "player") then return false end
+    if RG.db.when == "always" then return true end
+    local enemy = Ask("UnitExists", "target") and Ask("UnitCanAttack", "player", "target") and not Ask("UnitIsDeadOrGhost", "target")
+    if RG.db.when == "combat" then return RG.Tracker.model.combat and enemy end
+    return enemy or false
+end
+
+local function draw(plan)
+    for i = 1, RG.db.upcoming + 1 do
+        local f, step = icons[i], plan[i]
+        f:SetShown(step ~= nil)
+        if step then
+            f.icon:SetTexture(picture(step.key))
+            f.key:SetText(RG.db.keys and keyFor(step.key) or "")
+            -- Only the big icon says how long until it can go, and not for the last moment of a global cooldown.
+            local short = i == 1 and step.wait > 1.05
+            f.wait:SetText(short and ("%.1f"):format(step.wait) or "")
+            local far = i == 1 and Ask("C_Spell.IsSpellInRange", RG.Tracker.model.spell[step.key] or 0, "target") == false
+            if far then f.icon:SetVertexColor(1, 0.45, 0.45, 1)
+            elseif short then f.icon:SetVertexColor(0.55, 0.55, 0.6, 1)
+            else f.icon:SetVertexColor(1, 1, 1, i == 1 and 1 or 0.9) end
+        end
+    end
+end
+
+local lastRun = -1
+function RG.Update(now)
+    if not bar or not RG.class then return end
+    local t = GetTime()
+    if not now and t - lastRun < 0.1 then return end
+    lastRun = t
+    local state = RG.Tracker.Read()
+    if not wanted() then bar:Hide() RG.plan = nil return end
+    RG.plan = RG.Engine.Plan(RG.class, state, RG.db.upcoming + 1)
+    draw(RG.plan)
+    bar:Show()
+end
+
+local function place()
+    bar:ClearAllPoints()
+    local at = RG.db.at
+    if type(at) == "table" and tonumber(at[1]) and tonumber(at[2]) then bar:SetPoint("CENTER", UIParent, "CENTER", at[1], at[2])
+    else bar:SetPoint("CENTER", UIParent, "CENTER", 0, -190) end
+end
+function RG.ResetPlace() RG.db.at = nil place() end
+
+RG.OnStart(function()
+    bar = CreateFrame("Frame", "RotationGodBar", UIParent)
+    RG.bar = bar
+    bar:SetFrameStrata("MEDIUM")
+    bar:SetMovable(true)
+    bar:SetClampedToScreen(true)
+    bar:RegisterForDrag("LeftButton")
+    bar:SetScript("OnDragStart", function(self) self:StartMoving() end)
+    bar:SetScript("OnDragStop", function(self)
+        self:StopMovingOrSizing()
+        local x, y = self:GetCenter()
+        local mx, my = UIParent:GetCenter()
+        RG.db.at = { x - mx, y - my }
+        place()
+    end)
+    place()
+    RG.Layout()
+    bar:Hide()
+    local clock = CreateFrame("Frame")
+    clock:SetScript("OnUpdate", function() RG.Update() end)
+    local keys = CreateFrame("Frame")
+    for _, event in ipairs({ "UPDATE_BINDINGS", "ACTIONBAR_SLOT_CHANGED", "SPELLS_CHANGED" }) do keys:RegisterEvent(event) end
+    keys:SetScript("OnEvent", RG.ForgetKeys)
+end)

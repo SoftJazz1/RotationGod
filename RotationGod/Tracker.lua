@@ -1,0 +1,330 @@
+-- Turns the game into the picture the engine works on.
+-- In a fight this client hides some values from addons. Whatever can be read is read. The rest is worked out from
+-- your own casts: energy comes back at a known rate, and what a cast costs, gives and puts on the enemy is known.
+local _, RG = ...
+local Engine, Ask, Plain = RG.Engine, RG.Ask, RG.Plain
+local Tracker = {}
+RG.Tracker = Tracker
+
+local ENERGY, POINTS = 3, 4  -- Enum.PowerType
+local model = { t = 0, energy = 100, maxEnergy = 100, regen = 10, cp = 0, gcd = 0, cd = {}, buff = {}, debuff = {}, talent = {}, known = {}, rank = {}, cost = {}, spell = {} }
+local memory, current = {}, nil       -- what we put on each enemy
+local plates, plateCount = setmetatable({}, { __mode = "k" }), 0
+local byID, pending, owner, points, fought = {}, nil, nil, 0, nil
+local last = { t = -10, at = {} }                   -- your latest cast, and what the game said just before it
+-- The game can take a moment to show what a cast did. Until then the worked-out value stands.
+local function stale(now, what, value) return now - last.t < 0.4 and last[what] == value end
+Tracker.model, Tracker.trees = model, { 0, 0, 0 }
+Tracker.seen = {}                                   -- how often each value could be read in a fight
+
+local function note(what, readable)
+    if not model.combat then return end
+    local row = Tracker.seen[what] or { 0, 0 }
+    Tracker.seen[what] = row
+    row[readable and 1 or 2] = row[readable and 1 or 2] + 1
+end
+
+---------------------------------------------------------------------------------- what you know
+local function knows(id)
+    return Ask("C_SpellBook.IsSpellKnown", id) or Ask("IsPlayerSpell", id) or false
+end
+
+local function readTalents(class)
+    local ranks, trees, found = {}, { 0, 0, 0 }, false
+    local config = Ask("C_SpecializationInfo.GetCombatConfigIDForSpecGroup", Ask("C_SpecializationInfo.GetActiveSpecGroup") or 1) or Ask("C_ClassTalents.GetActiveConfigID")
+    local info = config and Ask("C_Traits.GetConfigInfo", config)
+    for _, tree in ipairs(info and info.treeIDs or {}) do
+        for _, id in ipairs(Ask("C_Traits.GetTreeNodes", tree) or {}) do
+            local node = Ask("C_Traits.GetNodeInfo", config, id)
+            local entry = node and node.activeEntry and node.activeEntry.entryID
+            local about = entry and Ask("C_Traits.GetEntryInfo", config, entry)
+            local what = about and about.definitionID and Ask("C_Traits.GetDefinitionInfo", about.definitionID)
+            local talent = what and class.talents[what.spellID]
+            if talent then
+                found = true
+                local rank = node.activeRank or 0
+                ranks[talent[1]] = rank
+                trees[talent[2]] = trees[talent[2]] + rank
+            end
+        end
+    end
+    -- Without the talent list, at least the talents that teach an ability show up as known spells.
+    if not found then
+        for id, talent in pairs(class.talents) do if knows(id) then ranks[talent[1]] = 1 end end
+    end
+    Tracker.talentsRead = found
+    return ranks, trees
+end
+
+local function dagger(slot)
+    local item = Ask("GetInventoryItemID", "player", slot)
+    if not item or not C_Item or not C_Item.GetItemInfoInstant then return false end
+    local _, _, _, _, _, kind, sub = C_Item.GetItemInfoInstant(item)
+    return kind == 2 and sub == 15
+end
+
+local function readCost(id)
+    local costs = Ask("C_Spell.GetSpellPowerCost", id)
+    for _, row in ipairs(costs or {}) do
+        if Plain(row.type) == ENERGY and Plain(row.cost) then return row.cost end
+    end
+end
+
+function Tracker.Learn()
+    local class = RG.class
+    if not class then return end
+    model.talent, Tracker.trees = readTalents(class)
+    for key, spell in pairs(class.spells) do
+        model.known[key], model.spell[key] = false, nil
+        for rank = #spell.ids, 1, -1 do
+            local id = spell.ids[rank]
+            byID[id] = key
+            if not model.known[key] and not spell.item and knows(id) then model.known[key], model.rank[key], model.spell[key] = true, rank, id end
+        end
+        model.cost[key] = model.spell[key] and readCost(model.spell[key]) or nil
+    end
+    model.mainDagger, model.offDagger = dagger(16), dagger(17)
+    Tracker.Items()
+end
+
+function Tracker.Items()
+    for key, spell in pairs(RG.class.spells) do
+        if spell.item then
+            local count = Ask("C_Item.GetItemCount", spell.item)
+            if count then Tracker.carry = Tracker.carry or {} Tracker.carry[key] = count > 0 end
+            model.known[key] = RG.db.items and Tracker.carry and Tracker.carry[key] or false
+        end
+    end
+end
+
+-- The points in each tree, and the tree with the most.
+function Tracker.Spec()
+    local best, sum = nil, 0
+    for i, n in ipairs(Tracker.trees) do
+        sum = sum + n
+        if n > 0 and (not best or n > Tracker.trees[best]) then best = i end
+    end
+    return best and RG.class.trees[best], table.concat(Tracker.trees, "/"), sum
+end
+
+---------------------------------------------------------------------------------- which enemy
+local function targetKey()
+    local guid = Ask("UnitGUID", "target")
+    note("enemy identity", guid ~= nil)
+    if guid then return "g" .. guid end
+    local plate = Ask("C_NamePlate.GetNamePlateForUnit", "target")
+    note("enemy nameplate", plate ~= nil)
+    if plate then
+        if not plates[plate] then plateCount = plateCount + 1 plates[plate] = plateCount end
+        return "p" .. plates[plate]
+    end
+end
+
+local function pickTarget(now)
+    if not Ask("UnitExists", "target") then current = nil return end
+    local key = targetKey()
+    local known = key and memory[key]
+    if Tracker.changed or not current then current = known or { debuff = {} } end
+    -- The same enemy can be recognised in more than one way as a fight goes on.
+    if key then memory[key] = current end
+    current.seen = now
+    Tracker.changed = false
+end
+
+---------------------------------------------------------------------------------- reading
+local function readPower(now)
+    if now > model.t then Engine.Pass(model, now - model.t) end
+    model.t = now
+    local most = Ask("UnitPowerMax", "player", ENERGY)
+    if most and most > 0 then model.maxEnergy = most end
+    local energy = Ask("UnitPower", "player", ENERGY)
+    note("energy", energy ~= nil)
+    Tracker.guessedEnergy = model.energy
+    if energy then
+        if not stale(now, "energy", energy) then model.energy = energy end
+        Tracker.energyRead = energy
+    else
+        Tracker.energyRead = nil
+        -- Which abilities light up as affordable still brackets the energy.
+        for key, id in pairs(model.spell) do
+            local spell = RG.class.spells[key]
+            if spell.cost and not spell.finisher then
+                local usable, short = Ask("C_Spell.IsSpellUsable", id)
+                local cost = readCost(id) or model.cost[key]
+                note("affordable check", usable ~= nil)
+                if usable and cost then model.energy = math.max(model.energy, cost)
+                elseif short and cost then model.energy = math.min(model.energy, cost - 1) end
+            end
+        end
+    end
+    local cp = Ask("GetComboPoints", "player", "target")
+    if cp == nil then cp = Ask("UnitPower", "player", POINTS) end
+    note("combo points", cp ~= nil)
+    Tracker.pointsRead = cp
+    if cp and not (owner == current and stale(now, "points", cp)) then points, owner = cp, current end
+    model.cp = owner == current and points or 0
+end
+
+local function readCosts()
+    for key, id in pairs(model.spell) do
+        local cost = readCost(id)
+        -- Short discounts come and go. The full price is the highest one seen.
+        if cost and cost > (model.cost[key] or 0) then model.cost[key] = cost end
+    end
+end
+
+local function readCooldowns(now)
+    for key, id in pairs(model.spell) do
+        local spell = RG.class.spells[key]
+        if spell.cooldown then
+            local info = Ask("C_Spell.GetSpellCooldown", id)
+            if type(info) == "table" then
+                local start, length, active = Plain(info.startTime), Plain(info.duration), Plain(info.isActive)
+                note("cooldowns", start ~= nil and length ~= nil)
+                if start and length then
+                    -- Anything this short is the global cooldown.
+                    if length > 1.6 then model.cd[key] = start + length elseif now - (last.at[key] or -10) > 0.5 then model.cd[key] = nil end
+                elseif active == false and now - (last.at[key] or -10) > 0.5 then model.cd[key] = nil end
+            end
+        end
+    end
+    for key, spell in pairs(RG.class.spells) do
+        if spell.item then
+            local start, length = Ask("C_Item.GetItemCooldown", spell.item)
+            if start and length and length > 1.6 then model.cd[key] = start + length elseif length == 0 then model.cd[key] = nil end
+        end
+    end
+end
+
+local function auraHidden(id)
+    if not C_Secrets or not C_Secrets.ShouldSpellAuraBeSecret then return Ask("UnitAffectingCombat", "player") ~= false end
+    return Ask("C_Secrets.ShouldSpellAuraBeSecret", id) ~= false
+end
+
+local FAR = 3600
+local BUFFS = { sliceAndDice = true, coldBlood = true, bladeFlurry = true, adrenalineRush = true, eluneLight = true, bloodFury = true, eureka = true }
+local DEBUFFS = { garrote = true, rupture = true, hemorrhage = true, deathMark = true }
+
+local function readBuffs()
+    local ids = {}
+    for key in pairs(BUFFS) do ids[key] = model.spell[key] end
+    for key, id in pairs(RG.class.buffIDs) do ids[key] = id end
+    for key, id in pairs(ids) do
+        local hidden = auraHidden(id)
+        note("your buffs", not hidden)
+        if not hidden then
+            local aura = Ask("C_UnitAuras.GetPlayerAuraBySpellID", id)
+            local ends = type(aura) == "table" and Plain(aura.expirationTime)
+            if ends then model.buff[key] = ends > 0 and ends or model.t + FAR
+            elseif model.t - last.t > 0.4 then model.buff[key] = nil end
+        end
+    end
+end
+
+local function readDebuffs()
+    if not current then model.debuff = {} return end
+    model.debuff = current.debuff
+    local allHidden = C_Secrets and Ask("C_Secrets.ShouldAurasBeSecret")
+    if allHidden == nil then allHidden = Ask("UnitAffectingCombat", "player") ~= false end
+    note("debuffs on the enemy", not allHidden)
+    if allHidden then return end
+    local up = {}
+    for i = 1, 40 do
+        local aura = Ask("C_UnitAuras.GetAuraDataByIndex", "target", i, "HARMFUL|PLAYER")
+        if type(aura) ~= "table" then break end
+        local id, ends = Plain(aura.spellId), Plain(aura.expirationTime)
+        -- One hidden entry means the list can't be trusted to say what is missing.
+        if not id or not ends then return end
+        if byID[id] and DEBUFFS[byID[id]] then up[byID[id]] = ends end
+    end
+    for key in pairs(DEBUFFS) do
+        if up[key] or model.t - last.t > 0.4 then current.debuff[key] = up[key] end
+    end
+end
+
+-- A strike that missed leaves the combo points as they were.
+local function checkMiss(now)
+    if not pending or now < pending.t + 0.4 then return end
+    local p = pending
+    pending = nil
+    local cp = Tracker.pointsRead
+    if not cp or p.enemy ~= current then return end
+    local missed
+    if p.finisher then missed = p.before >= 2 and cp >= p.before else missed = p.builder and p.before < 5 and cp <= p.before end
+    if missed then
+        p.enemy.debuff = p.debuff
+        model.buff.sliceAndDice, model.buff.ghostly = p.slice, p.ghostly
+        Tracker.misses = (Tracker.misses or 0) + 1
+    end
+end
+
+local BIG = { worldboss = true, elite = true, rareelite = true }
+function Tracker.Read()
+    local class, now = RG.class, GetTime()
+    model.combat = Ask("UnitAffectingCombat", "player") or false
+    if model.combat then fought = fought or now else fought = nil end
+    model.fought = fought
+    model.stealth = Ask("IsStealthed") or false
+    pickTarget(now)
+    readPower(now)
+    checkMiss(now)
+    if now - (Tracker.priced or 0) >= 1 then Tracker.priced = now readCosts() end
+    readCooldowns(now)
+    readBuffs()
+    readDebuffs()
+    local want = RG.db.cooldowns
+    model.big = want == "always" or want == "elite" and (BIG[Ask("UnitClassification", "target") or ""] or Ask("UnitIsPlayer", "target")) or false
+    model.openStealth = RG.db.stealth
+    model.useVanish = RG.db.vanish and (Ask("IsInGroup") or false)
+    class.Prepare(model, RG.db.backstab)
+    for key, enemy in pairs(memory) do if now - (enemy.seen or now) > 60 then memory[key] = nil end end
+    return model
+end
+
+---------------------------------------------------------------------------------- your own casts
+local function onCast(id)
+    local key = Plain(id) and byID[id]
+    note("your casts", RG.Readable(id))
+    if not key then return end
+    local class, now = RG.class, GetTime()
+    local spell = class.spells[key]
+    if RG.Report then RG.Report.Cast(key) end
+    if Tracker.changed then pickTarget(now) end
+    if now > model.t then Engine.Pass(model, now - model.t) model.t = now end
+    model.cp = owner == current and points or 0
+    if current then model.debuff = current.debuff end
+    pending = current and spell.cost and { t = now, enemy = current, before = model.cp, finisher = spell.finisher, builder = spell.points and not spell.finisher and key ~= "shank",
+        debuff = {}, slice = model.buff.sliceAndDice, ghostly = model.buff.ghostly } or nil
+    if pending then for k, v in pairs(current.debuff) do pending.debuff[k] = v end end
+    last.t, last.energy, last.points, last.at[key] = now, Tracker.energyRead, Tracker.pointsRead, now
+    Engine.Cast(class, model, key)
+    points, owner = model.cp, current
+    -- Relentless Strikes is certain at five points with all its ranks.
+    if spell.finisher and pending and pending.before >= 5 and (model.talent.relentlessStrikes or 0) >= 5 then model.energy = math.min(model.maxEnergy, model.energy + 25) end
+end
+
+local events = CreateFrame("Frame")
+Tracker.events = events
+events:SetScript("OnEvent", function(_, event, unit, _, spell)
+    if event == "UNIT_SPELLCAST_SUCCEEDED" then
+        onCast(spell)
+        if RG.Update then RG.Update(true) end
+    elseif event == "PLAYER_TARGET_CHANGED" then
+        Tracker.changed = true
+        if RG.Update then RG.Update(true) end
+    elseif event == "NAME_PLATE_UNIT_ADDED" then
+        local plate = Ask("C_NamePlate.GetNamePlateForUnit", unit)
+        if plate then plateCount = plateCount + 1 plates[plate] = plateCount end
+    elseif event == "BAG_UPDATE_DELAYED" then Tracker.Items()
+    else Tracker.Learn() if RG.RefreshSettings then RG.RefreshSettings() end end
+end)
+
+RG.OnStart(function()
+    if not RG.class then return end
+    for _, event in ipairs({ "PLAYER_TARGET_CHANGED", "NAME_PLATE_UNIT_ADDED", "BAG_UPDATE_DELAYED", "SPELLS_CHANGED", "TRAIT_CONFIG_UPDATED", "ACTIVE_COMBAT_CONFIG_CHANGED", "PLAYER_EQUIPMENT_CHANGED", "PLAYER_LEVEL_UP" }) do
+        pcall(events.RegisterEvent, events, event)
+    end
+    events:RegisterUnitEvent("UNIT_SPELLCAST_SUCCEEDED", "player")
+    Tracker.changed = true
+    Tracker.Learn()
+end)

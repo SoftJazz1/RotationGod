@@ -1,0 +1,72 @@
+-- RotationGod only shows icons. It never casts, targets or presses anything.
+local NAME, RG = ...
+RG.VERSION = "0.1.0"
+RG.classes = {}
+
+RG.DEFAULTS = {
+    shown = true,        -- the bar
+    upcoming = 3,        -- icons after the big one
+    size = 56,           -- the big icon
+    small = 0.62,        -- the others, as a share of the big one
+    grow = "RIGHT",
+    alpha = 1,
+    when = "target",     -- "target": something to attack, "combat": fights only, "always"
+    cooldowns = "elite", -- "elite": elites, bosses and players, "always", "never"
+    stealth = true,      -- open from Stealth
+    vanish = true,       -- Vanish for a second opener, in a group only
+    items = true,        -- Thistle Tea
+    backstab = "auto",
+    keys = true,         -- key bindings on the icons
+    minimap = 215,       -- angle of the minimap button
+}
+
+-- Hidden values can be passed on but not read. Everything the game tells us goes through here.
+function RG.Readable(value)
+    -- Asked first: even comparing a hidden value can be an error.
+    if issecretvalue and issecretvalue(value) then return false end
+    return value ~= nil
+end
+function RG.Plain(value) if RG.Readable(value) then return value end end
+
+-- Calls a game function if this client has it. nil when it's missing, fails or answers with a hidden value.
+local found = {}
+function RG.Ask(path, ...)
+    local fn = found[path]
+    if not fn then
+        fn = _G
+        for part in path:gmatch("[^.]+") do fn = type(fn) == "table" and fn[part] or nil end
+        if type(fn) ~= "function" then return end
+        found[path] = fn
+    end
+    local ok, a, b, c, d = pcall(fn, ...)
+    if not ok then return end
+    return RG.Plain(a), RG.Plain(b), RG.Plain(c), RG.Plain(d)
+end
+
+function RG.Set(key, value)
+    RG.db[key] = value
+    if RG.Layout then RG.Layout() end
+    if RG.RefreshSettings then RG.RefreshSettings() end
+    if RG.Update then RG.Update(true) end
+end
+
+local starters = {}
+function RG.OnStart(fn) starters[#starters + 1] = fn end
+
+local frame = CreateFrame("Frame")
+frame:RegisterEvent("PLAYER_LOGIN")
+frame:SetScript("OnEvent", function()
+    RotationGodDB = type(RotationGodDB) == "table" and RotationGodDB or {}
+    RG.db = RotationGodDB
+    for key, value in pairs(RG.DEFAULTS) do
+        if type(RG.db[key]) ~= type(value) then RG.db[key] = value end
+    end
+    local _, class = UnitClass("player")
+    RG.class = RG.classes[class]
+    RG.className = class
+    for _, fn in ipairs(starters) do fn() end
+end)
+
+function RotationGod_OnCompartmentClick() RG.ToggleSettings() end
+SLASH_ROTATIONGOD1, SLASH_ROTATIONGOD2 = "/rotationgod", "/rg"
+SlashCmdList.ROTATIONGOD = function() RG.ToggleSettings() end

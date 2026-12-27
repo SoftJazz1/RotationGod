@@ -1,0 +1,54 @@
+-- A short report to copy: what this client lets addons read, and how the suggestions compared with what was cast.
+-- No names, no realm.
+local _, RG = ...
+local Report = { casts = {}, hits = 0, total = 0 }
+RG.Report = Report
+
+function Report.Cast(key)
+    local plan = RG.plan
+    local first = plan and plan[1]
+    if not first or not RG.Tracker.model.combat then return end
+    Report.total = Report.total + 1
+    if first.key == key then Report.hits = Report.hits + 1 end
+    local m = RG.Tracker.model
+    local blizzard = RG.Ask("C_AssistedCombat.GetNextCastSpell", false)
+    table.insert(Report.casts, ("%s cast %s, suggested %s (%de %dcp%s)%s"):format(date and date("%H:%M:%S") or "", key, first.key, m.energy, m.cp,
+        first.wait > 0.05 and (", in %.1fs"):format(first.wait) or "", blizzard and (", game's own help: %s"):format(tostring(RG.Ask("C_Spell.GetSpellName", blizzard) or blizzard)) or ""))
+    if #Report.casts > 60 then table.remove(Report.casts, 1) end
+end
+
+local LEVELS = { [0] = "never hidden", [1] = "always hidden", [2] = "hidden at times" }
+function Report.Text()
+    local T, out = RG.Tracker, {}
+    local function add(...) out[#out + 1] = string.format(...) end
+    local version, build = GetBuildInfo()
+    add("RotationGod %s, game %s (%s)", RG.VERSION, version, build)
+    if not RG.class then add("No rotation for %s yet.", tostring(RG.className)) return table.concat(out, "\n") end
+    local spec, points = T.Spec()
+    add("%s, level %d, %s %s%s", RG.class.name, UnitLevel("player"), spec or "no spec", points, T.talentsRead and "" or " (talent list not readable)")
+    add("Settings: cooldowns %s, stealth %s, vanish %s, backstab %s", RG.db.cooldowns, tostring(RG.db.stealth), tostring(RG.db.vanish), RG.db.backstab)
+    add("")
+    add("Known:")
+    local keys = {}
+    for key in pairs(RG.class.spells) do keys[#keys + 1] = key end
+    table.sort(keys)
+    for _, key in ipairs(keys) do
+        local id = T.model.spell[key]
+        if id then
+            local cd, aura = RG.Ask("C_Secrets.GetSpellCooldownSecrecy", id), RG.Ask("C_Secrets.GetSpellAuraSecrecy", id)
+            add("  %s %d, cost %s, cooldown %s, effect %s", key, id, tostring(T.model.cost[key] or "-"), LEVELS[cd] or tostring(cd), LEVELS[aura] or tostring(aura))
+        end
+    end
+    add("Energy %s, combo points %s", tostring(LEVELS[RG.Ask("C_Secrets.GetPowerTypeSecrecy", 3)]), tostring(LEVELS[RG.Ask("C_Secrets.GetPowerTypeSecrecy", 4)]))
+    add("")
+    add("In fights, readable / hidden:")
+    local rows = {}
+    for what, n in pairs(T.seen) do rows[#rows + 1] = ("  %s: %d / %d"):format(what, n[1], n[2]) end
+    table.sort(rows)
+    for _, row in ipairs(rows) do add("%s", row) end
+    if #rows == 0 then add("  no fight yet") end
+    add("")
+    add("Casts that matched the big icon: %d of %d. Misses noticed: %d", Report.hits, Report.total, T.misses or 0)
+    for _, row in ipairs(Report.casts) do add("  %s", row) end
+    return table.concat(out, "\n")
+end
