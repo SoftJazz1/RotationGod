@@ -51,3 +51,8 @@ Big cooldowns, Vanish and Preparation are suggested on bosses only. A boss is wh
 - Then out: Garrote, Rupture, Vanish for Garrote, and Ghostly Strike for those with Hemorrhage. Death Mark builds use Eviscerate at five points.
 
 Simulator, Death Mark build, bleeds taken out of the list, 90 seconds (+-0.4): all bleeds 581; none and nothing for spare points 313; Eviscerate at five points 331; that without Ghostly Strike 342 (measured with Eviscerate held for 4 seconds before Death Mark, itself 330).
+
+0.2.3: reported in game: "Immune" seen on a Risen Protector (Scholomance) and Garrote still suggested. Cause not confirmed. The client's documentation has a map-wide addon restriction that hides which creature a unit is, so remembering by number may not work in dungeons.
+- There, creatures are told apart by map, level, rank, class and power. Two of a sort immune and none that bled: no more bleeds on that sort until logout or reload.
+- IMMUNE without a school counts too. Without the word: two bleeds that did nothing and were not dodged, parried or missed.
+- The report lists what the game said after each bleed.

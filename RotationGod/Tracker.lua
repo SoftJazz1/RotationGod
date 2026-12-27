@@ -127,6 +127,16 @@ local function creatureID()
     if kind == "Creature" or kind == "Vehicle" then return tonumber(id) end
 end
 
+-- In places where the game hides which creature it is, what it does tell is the next best thing: level, rank, class, power.
+local function sort()
+    local level = Ask("UnitLevel", "target")
+    if not level or Ask("UnitIsPlayer", "target") then return end
+    local map = Plain(GetInstanceInfo and select(8, GetInstanceInfo()) or 0) or 0
+    local rank, power = Ask("UnitClassification", "target"), Ask("UnitPowerType", "target")
+    local _, class = Ask("UnitClass", "target")
+    return ("%s:%s:%s:%s:%s"):format(tostring(map), tostring(level), tostring(rank), tostring(class), tostring(power))
+end
+
 local function pickTarget(now)
     if not Ask("UnitExists", "target") then current = nil return end
     local key = targetKey()
@@ -137,6 +147,7 @@ local function pickTarget(now)
     current.seen = now
     Tracker.changed = false
     if not current.id then current.id = Ask("UnitCreatureID", "target") or creatureID() end
+    if not current.id and not current.sort then current.sort = sort() end
     if not current.type then current.type = select(2, Ask("UnitCreatureType", "target")) end
 end
 
@@ -254,12 +265,25 @@ end
 -- Bleeds. Every mechanical is immune to them. Others say so when a bleed hits them, and are remembered.
 local MECHANICAL = 9
 local BLEEDS = { garrote = true, rupture = true }
+local sorts = {}                                    -- for enemies the game won't name: how many were immune, how many bled
+Tracker.words = {}                                  -- what the game said right after each bleed, for the report
 local bleed, shrug                                  -- your latest bleed, and the latest "immune" without one
 local function noBleed(now)
     local e = current
     if not e then return false end
-    return e.type == MECHANICAL or e.id and RG.db.noBleed[e.id] or (e.immune or 0) > now
+    if e.type == MECHANICAL or e.id and RG.db.noBleed[e.id] or (e.immune or 0) > now then return true end
+    -- Two of the same sort were immune and none has bled: not worth trying a third. Until you log out or reload.
+    local seen = not e.id and e.sort and sorts[e.sort]
+    return seen and seen.immune >= 2 and seen.bled == 0 or false
 end
+local function count(e, what)
+    if e.id or not e.sort or e.counted then return end
+    e.counted = true
+    sorts[e.sort] = sorts[e.sort] or { immune = 0, bled = 0 }
+    sorts[e.sort][what] = sorts[e.sort][what] + 1
+end
+local heard                                         -- the game does report hits on your target
+local AVOIDED = { MISS = true, DODGE = true, PARRY = true, BLOCK = true, EVADE = true, DEFLECT = true }
 local function immune(now)
     -- It may only be shielded for a moment, so it's remembered once something else does hurt it.
     current.immune, current.unsure = now + 15, now + 6
@@ -269,16 +293,30 @@ local function immune(now)
 end
 -- The word can come just before the game reports your cast, or just after.
 local function onBleed(now)
-    if shrug and shrug.enemy == current and now - shrug.t < 0.3 then immune(now) else bleed = { t = now, enemy = current } end
+    if shrug and shrug.enemy == current and now - shrug.t < 0.3 then
+        Tracker.words[#Tracker.words + 1] = { "IMMUNE just before", id = current.id ~= nil }
+        immune(now)
+    else
+        bleed = { t = now, enemy = current, row = { id = current.id ~= nil } }
+        Tracker.words[#Tracker.words + 1] = bleed.row
+    end
+    if #Tracker.words > 12 then table.remove(Tracker.words, 1) end
 end
 local function onHit(what, school)
     local now = GetTime()
-    if school ~= 1 or not current then return end
+    if not current then return end
+    heard = true
+    local row = bleed and bleed.enemy == current and now - bleed.t < 0.8 and bleed.row
+    if row and #row < 6 then row[#row + 1] = ("%s %s after %.2fs"):format(what, tostring(school), now - bleed.t) end
+    if AVOIDED[what] and bleed and now - bleed.t < 0.8 then bleed.avoided = true end
+    -- No school at all is taken for a strike. Someone else's fire isn't.
+    if school and school ~= 1 and school ~= 0 then return end
     if what == "IMMUNE" then
         if bleed and bleed.enemy == current and now - bleed.t < 0.8 then immune(now) else shrug = { t = now, enemy = current } end
     elseif what == "WOUND" and current.unsure then
         if now <= current.unsure then
             current.immune = math.huge
+            count(current, "immune")
             if current.id then RG.db.noBleed[current.id] = true end
         end
         current.unsure = nil
@@ -299,10 +337,14 @@ local function checkMiss(now)
         model.buff.sliceAndDice, model.buff.ghostly = p.slice, p.ghostly
         Tracker.misses = (Tracker.misses or 0) + 1
     end
-    -- In case the game never says "immune": three bleeds in a row that did nothing are enough for this enemy.
+    -- In case the game never says "immune": bleeds in a row that did nothing. Two are enough when nothing was said about a dodge.
     if BLEEDS[p.key] then
-        p.enemy.failed = missed and (p.enemy.failed or 0) + 1 or 0
-        if p.enemy.failed >= 3 then p.enemy.immune = math.huge end
+        local avoided = bleed and bleed.enemy == p.enemy and bleed.avoided
+        if not missed then p.enemy.failed = 0 if (p.enemy.immune or 0) < now then count(p.enemy, "bled") end
+        elseif not avoided then
+            p.enemy.failed = (p.enemy.failed or 0) + 1
+            if p.enemy.failed >= (heard and 2 or 3) and (p.enemy.immune or 0) < now then p.enemy.immune = math.huge count(p.enemy, "immune") end
+        end
     end
 end
 
@@ -387,7 +429,7 @@ events:SetScript("OnEvent", function(_, event, unit, what, spell, _, school)
         onCast(spell)
         if RG.Update then RG.Update(true) end
     elseif event == "UNIT_COMBAT" then
-        if RG.Readable(what) and RG.Readable(school) then onHit(what, school) end
+        if RG.Readable(what) then onHit(what, RG.Plain(school)) end
     elseif event == "PLAYER_TARGET_CHANGED" then
         Tracker.changed = true
         if RG.Update then RG.Update(true) end

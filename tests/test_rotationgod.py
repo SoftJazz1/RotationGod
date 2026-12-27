@@ -82,7 +82,18 @@ lua = immune('Subtlety'); lua.execute('Sim.Fire("UNIT_SPELLCAST_SUCCEEDED", "pla
 lua = immune('Subtlety', HIDDEN % 'false', 'One.immune = true'); follow(lua, 30); check('works with values hidden', lua.eval('Game.bleeds') == 1 and lua.eval('RG.Tracker.model.noBleed') is True, lua.eval('Game.bleeds'))
 lua = immune('Subtlety', 'Game.late = true ', 'One.immune = true'); follow(lua, 30); check('the word after the cast', lua.eval('Game.bleeds') == 1 and lua.eval('RotationGodDB.noBleed[777]') is True, lua.eval('Game.bleeds'))
 lua = immune('Subtlety', 'Game.silent = true ', 'One.immune = true'); follow(lua, 90); check('and gives up by itself if the game says nothing', lua.eval('Game.bleeds') <= 4, lua.eval('Game.bleeds'))
-check('report counts them', 'Immune to bleeds: noticed 0 times, 0 creatures' in lua.eval('RG.Report.Text()'))
+# A dungeon that hides who is who
+HIDE = 'Game.dungeon = true Game.hide = { power=true, auras=true, cooldowns=true, guid=true } '
+def pull(lua, more, s=15):
+    lua.execute('Game.bleeds = 0 Game.combat = false Game.stealth = false Game.cd = {} Mob = Enemy("elite") %s Target(Mob) Sim.Wait(12)' % more); n = names(follow(lua, s)); return lua.eval('Game.bleeds')
+lua = start('Subtlety', HIDE); got = [pull(lua, 'Mob.immune = true') for _ in range(4)]
+check('hidden creatures: after two of a sort, no more', got == [1, 1, 0, 0], got)
+check('another level still gets Garrote', pull(lua, 'Mob.level = 59') > 0)
+lua = start('Subtlety', HIDE); got = [pull(lua, x) for x in ('Mob.immune = true', '', 'Mob.immune = true', 'Mob.immune = true', '')]
+check('a sort where some bleed is always tried', got[0] == 1 and all(got[i] > 0 for i in range(5)), got)
+check('report says what was heard', 'bleed on a hidden creature: IMMUNE' in lua.eval('RG.Report.Text()'), lua.eval('RG.Report.Text()')[-900:])
+lua = immune('Subtlety'); lua.execute('Sim.Fire("UNIT_SPELLCAST_SUCCEEDED", "player", "cast", 11290) Sim.Fire("UNIT_COMBAT", "target", "IMMUNE", "", 0, 0) Sim.Wait(0.2)'); check('immune without a school counts', lua.eval('RG.Tracker.model.noBleed') is True)
+check('report counts them', 'Immune to bleeds: noticed 1 times, 0 creatures' in lua.eval('RG.Report.Text()'))
 # Settings
 lua = start('Combat', kind='normal'); n = names(follow(lua, 30)); check('no big cooldowns on ordinary enemies', not {'BladeFlurry', 'AdrenalineRush', 'Vanish'} & set(n))
 BIG = {'BladeFlurry', 'AdrenalineRush', 'Vanish', 'Preparation', 'EluneLight', 'ColdBlood', 'Premeditation'}

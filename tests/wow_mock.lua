@@ -172,10 +172,9 @@ local function hide(v, hidden) if hidden then return setmetatable({}, box) end r
 -- A plain rogue game: energy, combo points, cooldowns and effects, kept apart from the addon's own rules.
 Game = { energy = 100, max = 100, cp = 0, buffs = {}, target = nil, cd = {}, known = {}, talents = {}, second = {}, trees = {}, free = 0, gcd = 0, combat = false, stealth = false, items = {}, group = false,
     hide = { power = false, points = false, auras = false, cooldowns = false, guid = false }, enemies = {}, gear = {}, keys = {}, bars = {}, plates = true, class = { "Rogue", "ROGUE", 4 }, usable = true }
-local function fight(k) return Game.hide[k] and Game.combat end
+local function fight(k) return Game.hide[k] and (Game.combat or Game.dungeon and k == "guid") end
 function GetTime() return Sim.now end
 function UnitClass() return unpack(Game.class) end
-function UnitLevel() return 60 end
 function GetBuildInfo() return "1.60.1", "71619", "Dec 2026", 16001 end
 function date() return "12:00:00" end
 function UnitExists(u) return u ~= "target" or Game.target ~= nil end
@@ -183,6 +182,7 @@ function UnitCanAttack() return Game.target ~= nil and not Game.target.friend en
 function UnitIsDeadOrGhost(u) return u == "target" and Game.target ~= nil and Game.target.dead or false end
 function UnitAffectingCombat() return Game.combat end
 function UnitClassification() local k = Game.target and Game.target.kind or "normal" return k == "boss" and "elite" or k end
+function UnitLevel(u) return u == "target" and Game.target and Game.target.level or 60 end
 function UnitCreatureType() local t = Game.target if t then return hide("", fight("guid")), hide(t.type or 7, fight("guid")) end end
 function UnitIsBossMob() return Game.target ~= nil and Game.target.kind == "boss" end
 function UnitIsPlayer() return false end
