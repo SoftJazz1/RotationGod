@@ -59,3 +59,6 @@ Simulator, Death Mark build, bleeds taken out of the list, 90 seconds (+-0.4): a
 
 0.2.4, from a report of 0.2.2 in game (Combat 17/34/0, dungeon): the IMMUNE word does come for a bleed (noticed 2 times). In fights the enemy's identity was hidden 3433 of 3433 times, its nameplate readable 3386 of 3433, combo points never hidden, energy, cooldowns, buffs and debuffs always hidden, own casts and the affordable check always readable.
 - One immune enemy of a sort is enough, except for builds with Blood Splatter or Hemorrhage (two).
+
+0.2.5, from a report of 0.2.4 in game: a dungeon boss in Scholomance was not noticed by `UnitIsBossMob`, its classification or a boss frame. In the CMaNGOS Classic data most dungeon bosses have rank 1, the same as trash. Now an elite counts as a boss while `C_InstanceEncounter.IsEncounterInProgress` or ENCOUNTER_START says a boss fight is on. Not confirmed that Forever says so in dungeons: the report lists it for each elite.
+- The IMMUNE word came with school 1, 0.00s after the cast was reported.

@@ -355,23 +355,39 @@ local function checkMiss(now)
 end
 
 -- Most dungeon bosses are plain elites to UnitClassification. UnitIsBossMob is what the game's own target frame asks.
--- The boss frames and the running encounter are for bosses it doesn't know.
+-- It doesn't know all of them, so an elite also counts while the game says a boss fight is on.
 local encounter = false
-Tracker.bosses = {}
+Tracker.bosses, Tracker.elites, Tracker.fights = {}, {}, 0
+local function fightingBoss()
+    return encounter or Ask("C_InstanceEncounter.IsEncounterInProgress") or Ask("IsEncounterInProgress") or false
+end
 local function bossBy()
     if Ask("UnitIsBossMob", "target") then return "boss mob" end
     local kind = Ask("UnitClassification", "target")
     if kind == "worldboss" then return "world boss" end
-    local hidden = false
+    local frames, hidden = 0, false
     for i = 1, 5 do
         if Ask("UnitExists", "boss" .. i) then
             local same = Ask("UnitIsUnit", "target", "boss" .. i)
             if same then return "boss frame" end
+            frames = frames + 1
             hidden = hidden or same == nil
         end
     end
-    -- Only when the game won't say whether your target is the one in the boss frame.
-    if encounter and hidden and (kind == "elite" or kind == "rareelite") then return "encounter" end
+    -- With boss frames that can be compared, an enemy in none of them is one of the boss's helpers.
+    if (kind == "elite" or kind == "rareelite") and (frames == 0 or hidden) and fightingBoss() then return "encounter" end
+end
+-- For the report: what the game says about each elite you fight.
+local function noteElite(by)
+    if not current or not model.combat then return end
+    if current.noted ~= nil and current.noted == (by or false) then return end
+    local kind = Ask("UnitClassification", "target")
+    if not kind or kind == "normal" or kind == "minus" or kind == "trivial" then return end
+    current.noted = by or false
+    local frame = Ask("UnitExists", "boss1")
+    table.insert(Tracker.elites, ("%s level %s, boss check %s, boss fight %s, boss frame %s: %s"):format(kind, tostring(Ask("UnitLevel", "target") or "?"),
+        tostring(Ask("UnitIsBossMob", "target") or false), tostring(fightingBoss()), tostring(frame or false), by or "not a boss"))
+    if #Tracker.elites > 15 then table.remove(Tracker.elites, 1) end
 end
 local function isBoss()
     local by = bossBy()
@@ -379,6 +395,7 @@ local function isBoss()
         current.boss = by
         Tracker.bosses[by] = (Tracker.bosses[by] or 0) + 1
     end
+    noteElite(by)
     return by ~= nil
 end
 
@@ -442,7 +459,7 @@ events:SetScript("OnEvent", function(_, event, unit, what, spell, _, school)
     elseif event == "NAME_PLATE_UNIT_ADDED" then
         local plate = Ask("C_NamePlate.GetNamePlateForUnit", unit)
         if plate then plateCount = plateCount + 1 plates[plate] = plateCount end
-    elseif event == "ENCOUNTER_START" then encounter = true
+    elseif event == "ENCOUNTER_START" then encounter = true Tracker.fights = Tracker.fights + 1
     elseif event == "ENCOUNTER_END" or event == "PLAYER_ENTERING_WORLD" then encounter = false
     elseif event == "BAG_UPDATE_DELAYED" then Tracker.Items()
     else Tracker.Learn() if RG.RefreshSettings then RG.RefreshSettings() end end

@@ -55,6 +55,8 @@ function Report.Text()
     add("Immune to bleeds: noticed %d times, %d creatures remembered", T.immunes or 0, immune)
     for _, row in ipairs(T.words) do add("  bleed on %s creature: %s", row.id and "a known" or "a hidden", #row > 0 and table.concat(row, ", ") or "nothing said") end
     add("Bosses noticed, and by what: %s", #bosses > 0 and table.concat(bosses, ", ") or "none")
+    add("Boss fights the game announced: %d", T.fights)
+    for _, row in ipairs(T.elites) do add("  %s", row) end
     add("")
     add("Casts that matched the big icon: %d of %d. Misses noticed: %d", Report.hits, Report.total, T.misses or 0)
     for _, row in ipairs(Report.casts) do add("  %s", row) end
