@@ -72,7 +72,7 @@ end
 local list = {
     -- Ours: open from Stealth. Sites that show the simulator's result do the same.
     { "stealth", when = function(s) return s.openStealth and not s.combat end },
-    { "premeditation", big = true, when = function(s) return s.stealth and not s.combat and s.cp <= 3 end },
+    { "premeditation", big = true, early = true, when = function(s) return s.stealth and not s.combat and s.cp <= 3 end },
     { "garrote", when = function(s) return not s.noBleed and s.cp < 5 and Debuff(s, "garrote") == 0 end },
     -- Ours: in a group only. Alone, Vanish ends the fight.
     { "vanish", big = true, when = function(s)

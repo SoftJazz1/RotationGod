@@ -76,3 +76,8 @@ From a 0.2.9 report (Death Mark build, dungeon): IMMUNE came twice, on two enemi
 - Kept in `RotationGodDB.sorts` until the day changes, so a reload doesn't start over.
 - A boss always gets one try.
 - Confirmed in game with 0.2.9: the marks on the talents page (red before the respec, green after it) and the free points.
+
+0.2.11, from a 0.2.10 report (dungeon boss, level 62): the boss was noticed when the fight began, Elune's Light was suggested and used, Premeditation before the pull was not.
+- Before the pull, an elite two levels above you in a dungeon or raid counts as likely a boss, for the opening Premeditation and for one bleed try only. Dungeon bosses below that level are still missed.
+- Bleeds follow the last result of a sort instead of the majority: in mixed groups the majority kept suggesting them.
+- Preparation follows the simulator: Ghostly Strike, Premeditation and Shank all on cooldown. A fight of 28 seconds never got there.

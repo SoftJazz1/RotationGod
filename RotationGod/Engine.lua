@@ -67,7 +67,7 @@ function Engine.Now(class, s)
     for _, line in ipairs(class.list) do
         if line.hold then
             if line.when(s) then return nil, true end
-        elseif s.known[line[1]] and not (line.big and not s.big) and line.when(s) and Engine.CanCast(class, s, line[1]) then
+        elseif s.known[line[1]] and (not line.big or s.big or line.early and s.maybeBoss) and line.when(s) and Engine.CanCast(class, s, line[1]) then
             return line[1]
         end
     end

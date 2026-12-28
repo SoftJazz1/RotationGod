@@ -293,36 +293,38 @@ local MECHANICAL = 9
 local BLEEDS = { garrote = true, rupture = true }
 Tracker.words = {}                                  -- what the game said right after each bleed, for the report
 local bleed, shrug                                  -- your latest bleed, and the latest "immune" without one
-local isBoss
--- For enemies the game won't name: how many of a sort were immune and how many bled, by level. Kept for the day.
+local isBoss, likelyBoss
+-- For enemies the game won't name: how many of a sort were immune and how many bled, by level, and which came last (n). Kept for the day.
 local function sorts()
     local today = date("%Y-%m-%d")
-    if type(RG.db.sorts) ~= "table" or RG.db.sorts.day ~= today then RG.db.sorts = { day = today, seen = {} } end
-    return RG.db.sorts.seen
+    if type(RG.db.sorts) ~= "table" or RG.db.sorts.day ~= today or not RG.db.sorts.n then RG.db.sorts = { day = today, n = 0, seen = {} } end
+    return RG.db.sorts.seen, RG.db.sorts
 end
 local function noBleed(now)
     local e = current
     if not e then return false end
     if e.type == MECHANICAL or e.id and RG.db.noBleed[e.id] or (e.immune or 0) > now then return true end
-    -- More of the same sort were immune than bled: not worth trying the next. A kind of creature spans a few levels.
-    -- A boss is always worth one try.
+    -- The last one of the same sort was immune: not worth trying the next. A kind of creature spans a few levels.
+    -- Your own bleed that works turns them back on. A boss is always worth one try.
     local seen = not e.id and e.sort and sorts()[e.sort]
-    if not seen or isBoss() then return false end
-    local immune, bled = 0, 0
+    if not seen or isBoss() or likelyBoss() then return false end
+    local latest
     for level = e.level - 1, e.level + 1 do
         local s = seen[level]
-        if s then immune, bled = immune + s.immune, bled + s.bled end
+        if s and (not latest or s.n > latest.n) then latest = s end
     end
-    return immune > bled
+    return latest ~= nil and latest.last == "immune"
 end
 local function count(e, what)
     if e.id or not e.sort or e.counted then return end
     e.counted = true
-    local all = sorts()
+    local all, saved = sorts()
     local seen = all[e.sort] or {}
     all[e.sort] = seen
     seen[e.level] = seen[e.level] or { immune = 0, bled = 0 }
-    seen[e.level][what] = seen[e.level][what] + 1
+    saved.n = saved.n + 1
+    local s = seen[e.level]
+    s[what], s.last, s.n = s[what] + 1, what, saved.n
 end
 local heard                                         -- the game does report hits on your target
 local AVOIDED = { MISS = true, DODGE = true, PARRY = true, BLOCK = true, EVADE = true, DEFLECT = true }
@@ -439,6 +441,13 @@ function isBoss()
     noteElite(by)
     return by ~= nil
 end
+-- Before the pull the game doesn't say who is a boss. In a dungeon or raid, an elite two levels above you is likely one.
+function likelyBoss()
+    local _, place = Ask("IsInInstance")
+    if model.combat or place ~= "party" and place ~= "raid" then return false end
+    local kind, level, mine = Ask("UnitClassification", "target"), Ask("UnitLevel", "target"), Ask("UnitLevel", "player")
+    return (kind == "elite" or kind == "rareelite") and level ~= nil and mine ~= nil and (level < 0 or level >= mine + 2)
+end
 
 function Tracker.Read()
     local class, now = RG.class, GetTime()
@@ -455,6 +464,7 @@ function Tracker.Read()
     readDebuffs()
     local want = RG.db.cooldowns
     model.big = want == "always" or want == "boss" and isBoss()
+    model.maybeBoss = want == "boss" and likelyBoss()
     model.noBleed = noBleed(now)
     model.openStealth = RG.db.stealth
     model.useVanish = RG.db.vanish and (Ask("IsInGroup") or false)

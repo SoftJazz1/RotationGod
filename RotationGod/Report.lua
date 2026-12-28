@@ -53,6 +53,9 @@ function Report.Text()
     local immune = 0
     for _ in pairs(RG.db.noBleed) do immune = immune + 1 end
     add("Immune to bleeds: noticed %d times, %d creatures remembered", T.immunes or 0, immune)
+    for sort, levels in pairs(RG.db.sorts and RG.db.sorts.seen or {}) do
+        for level, s in pairs(levels) do add("  sort %s level %s: immune %d, bled %d, last %s", sort, tostring(level), s.immune, s.bled, tostring(s.last)) end
+    end
     for _, row in ipairs(T.words) do add("  bleed on %s creature: %s", row.id and "a known" or "a hidden", #row > 0 and table.concat(row, ", ") or "nothing said") end
     for key, seconds in pairs(T.longer or {}) do add("Cooldown longer than expected: %s, still running %.1fs after its cast", key, seconds) end
     add("Bosses noticed, and by what: %s", #bosses > 0 and table.concat(bosses, ", ") or "none")
