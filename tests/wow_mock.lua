@@ -105,7 +105,7 @@ function R:GetTop() local _, _, _, t = Rect(self) return t / eff(self) end
 UIParent = region("frame") UIParent._w, UIParent._h = 1280, 800
 UISpecialFrames = {}
 function CreateFrame(kind, name, parent, template)
-    local f = region("frame", parent or UIParent) f._type, f._template = kind, template
+    local f = region("frame", parent or UIParent) f._type, f._template = kind, template f[0] = newproxy() -- as in the client: a frame keeps its own handle at 0
     if template then local p = f while p and p ~= UIParent do p._protected = true p = p._parent end end
     Sim.frames[#Sim.frames + 1] = f
     if name then _G[name] = f end

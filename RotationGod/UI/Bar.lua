@@ -34,16 +34,18 @@ end
 
 -- Combo points: five pieces of an arc that hugs the big icon, filled from the bottom. All five turn gold.
 local MOON = "Interface\\AddOns\\RotationGod\\Media\\moon"
-local moon
+local moon, pieces
 local function buildMoon()
     moon = CreateFrame("Frame", nil, bar)
     moon.back = moon:CreateTexture(nil, "BACKGROUND")
     moon.back:SetTexture(MOON .. "_back.tga")
     moon.back:SetVertexColor(0.067, 0.071, 0.094, 0.9)
+    pieces = {}
     for i = 1, 5 do
-        moon[i] = moon:CreateTexture(nil, "ARTWORK")
-        moon[i]:SetTexture(MOON .. i .. ".tga")
+        pieces[i] = moon:CreateTexture(nil, "ARTWORK")
+        pieces[i]:SetTexture(MOON .. i .. ".tga")
     end
+    moon.pieces = pieces
 end
 local function moonOn() return RG.class and RG.class.points and RG.db.points or false end
 local function placeMoon()
@@ -53,8 +55,8 @@ local function placeMoon()
     moon:SetSize(1.5 * half, 3 * half)
     moon:ClearAllPoints()
     if left then moon:SetPoint("RIGHT", icons[1], "CENTER", 1.95 * half, 0) else moon:SetPoint("LEFT", icons[1], "CENTER", -1.95 * half, 0) end
-    for i = 0, 5 do
-        local t = moon[i] or moon.back
+    for i = 1, 6 do
+        local t = pieces[i] or moon.back
         t:ClearAllPoints()
         t:SetPoint("TOPLEFT", moon, "TOPLEFT", 0, 0)
         t:SetPoint("BOTTOMRIGHT", moon, "BOTTOMRIGHT", 0, 0)
@@ -67,9 +69,9 @@ local function drawMoon(cp)
     if moon.shown == cp then return end
     moon.shown = cp
     for i = 1, 5 do
-        if i > cp then moon[i]:SetVertexColor(0.188, 0.212, 0.255, 1)
-        elseif cp >= 5 then moon[i]:SetVertexColor(0.949, 0.722, 0.353, 1)
-        else moon[i]:SetVertexColor(0.412, 0.655, 1, 1) end
+        if i > cp then pieces[i]:SetVertexColor(0.188, 0.212, 0.255, 1)
+        elseif cp >= 5 then pieces[i]:SetVertexColor(0.949, 0.722, 0.353, 1)
+        else pieces[i]:SetVertexColor(0.412, 0.655, 1, 1) end
     end
 end
 

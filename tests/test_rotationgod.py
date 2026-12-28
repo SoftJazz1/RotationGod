@@ -282,7 +282,7 @@ p = start('Subtlety', BLADES + 'Game.poison = {} UnitLevel = function() return 1
 p = start('Combat', 'Game.group = true Game.items[5140] = 0 '); check('no Flash Powder: no Vanish', 'Vanish' not in names(follow(p, 45)))
 
 # Combo points
-def arc(lua): return lua.eval("""(function() local s = "" for i = 1, 5 do for _, f in ipairs(Sim.frames) do if f[i] and f.back and f[5] and f._shown then local c = f[i]._color s = s .. (c[1] > 0.9 and "G" or c[3] > 0.9 and "B" or ".") end end end return s end)()""")
+def arc(lua): return lua.eval("""(function() local s = "" for i = 1, 5 do for _, f in ipairs(Sim.frames) do if f.pieces and f._shown then local c = f.pieces[i]._color s = s .. (c[1] > 0.9 and "G" or c[3] > 0.9 and "B" or ".") end end end return s end)()""")
 m = start('Subtlety'); seen = {}
 for cp in (0, 1, 3, 4, 5, 2): m.execute('Game.cp = %d Sim.Wait(1)' % cp); seen[cp] = arc(m)
 check('combo points fill the arc', seen == {0: '.....', 1: 'B....', 2: 'BB...', 3: 'BBB..', 4: 'BBBB.', 5: 'GGGGG'}, seen)
