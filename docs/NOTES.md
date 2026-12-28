@@ -68,3 +68,11 @@ Simulator, Death Mark build, bleeds taken out of the list, 90 seconds (+-0.4): a
 0.2.7, from a report of 0.2.6 in game: a dungeon boss (elite, level 62) was announced by the game as a boss fight, no boss check and no boss frame. 14 other elites were rightly not bosses. Blade Flurry, the racial, Adrenaline Rush and Cold Blood were suggested on the boss and used. Cold Blood was then suggested again while it waited: its cooldown starts when it is used up (`isEnabled` false until then).
 
 0.2.8: Cold Blood is also used up by Sinister Strike and Backstab (tooltip). From a report of 0.2.7 in game: Cold Blood is no longer repeated; helpers in a boss fight count as bosses (5 enemies in 2 announced fights).
+
+## Bleeds, again (0.2.10)
+
+From a 0.2.9 report (Death Mark build, dungeon): IMMUNE came twice, on two enemies in a row, both likely level 61, and Garrote was suggested on the second. Cause: builds with Hemorrhage or Blood Splatter waited for two immune ones of a sort. Reloading also forgot them.
+- Now one is enough for every build. A sort takes in one level up and down. Bleeds stay out while more of the sort were immune than bled.
+- Kept in `RotationGodDB.sorts` until the day changes, so a reload doesn't start over.
+- A boss always gets one try.
+- Confirmed in game with 0.2.9: the marks on the talents page (red before the respec, green after it) and the free points.

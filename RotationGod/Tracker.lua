@@ -127,14 +127,14 @@ local function creatureID()
     if kind == "Creature" or kind == "Vehicle" then return tonumber(id) end
 end
 
--- In places where the game hides which creature it is, what it does tell is the next best thing: level, rank, class, power.
+-- In places where the game hides which creature it is, what it does tell is the next best thing: rank, class, power, and the level.
 local function sort()
     local level = Ask("UnitLevel", "target")
     if not level or Ask("UnitIsPlayer", "target") then return end
     local map = Plain(GetInstanceInfo and select(8, GetInstanceInfo()) or 0) or 0
     local rank, power = Ask("UnitClassification", "target"), Ask("UnitPowerType", "target")
     local _, class = Ask("UnitClass", "target")
-    return ("%s:%s:%s:%s:%s"):format(tostring(map), tostring(level), tostring(rank), tostring(class), tostring(power))
+    return ("%s:%s:%s:%s"):format(tostring(map), tostring(rank), tostring(class), tostring(power)), level
 end
 
 local function pickTarget(now)
@@ -147,7 +147,7 @@ local function pickTarget(now)
     current.seen = now
     Tracker.changed = false
     if not current.id then current.id = Ask("UnitCreatureID", "target") or creatureID() end
-    if not current.id and not current.sort then current.sort = sort() end
+    if not current.id and not current.sort then current.sort, current.level = sort() end
     if not current.type then current.type = select(2, Ask("UnitCreatureType", "target")) end
 end
 
@@ -291,23 +291,38 @@ end
 -- Bleeds. Every mechanical is immune to them. Others say so when a bleed hits them, and are remembered.
 local MECHANICAL = 9
 local BLEEDS = { garrote = true, rupture = true }
-local sorts = {}                                    -- for enemies the game won't name: how many were immune, how many bled
 Tracker.words = {}                                  -- what the game said right after each bleed, for the report
 local bleed, shrug                                  -- your latest bleed, and the latest "immune" without one
+local isBoss
+-- For enemies the game won't name: how many of a sort were immune and how many bled, by level. Kept for the day.
+local function sorts()
+    local today = date("%Y-%m-%d")
+    if type(RG.db.sorts) ~= "table" or RG.db.sorts.day ~= today then RG.db.sorts = { day = today, seen = {} } end
+    return RG.db.sorts.seen
+end
 local function noBleed(now)
     local e = current
     if not e then return false end
     if e.type == MECHANICAL or e.id and RG.db.noBleed[e.id] or (e.immune or 0) > now then return true end
-    -- One of the same sort was immune and none has bled: not worth trying the next. Until you log out or reload.
-    -- Builds that live off their bleeds want to see two, as being wrong costs them more.
-    local seen = not e.id and e.sort and sorts[e.sort]
-    return seen and seen.immune >= (RG.class.Bleeder(model) and 2 or 1) and seen.bled == 0 or false
+    -- More of the same sort were immune than bled: not worth trying the next. A kind of creature spans a few levels.
+    -- A boss is always worth one try.
+    local seen = not e.id and e.sort and sorts()[e.sort]
+    if not seen or isBoss() then return false end
+    local immune, bled = 0, 0
+    for level = e.level - 1, e.level + 1 do
+        local s = seen[level]
+        if s then immune, bled = immune + s.immune, bled + s.bled end
+    end
+    return immune > bled
 end
 local function count(e, what)
     if e.id or not e.sort or e.counted then return end
     e.counted = true
-    sorts[e.sort] = sorts[e.sort] or { immune = 0, bled = 0 }
-    sorts[e.sort][what] = sorts[e.sort][what] + 1
+    local all = sorts()
+    local seen = all[e.sort] or {}
+    all[e.sort] = seen
+    seen[e.level] = seen[e.level] or { immune = 0, bled = 0 }
+    seen[e.level][what] = seen[e.level][what] + 1
 end
 local heard                                         -- the game does report hits on your target
 local AVOIDED = { MISS = true, DODGE = true, PARRY = true, BLOCK = true, EVADE = true, DEFLECT = true }
@@ -415,7 +430,7 @@ local function noteElite(by)
         tostring(Ask("UnitIsBossMob", "target") or false), tostring(fightingBoss()), tostring(frame or false), by or "not a boss"))
     if #Tracker.elites > 15 then table.remove(Tracker.elites, 1) end
 end
-local function isBoss()
+function isBoss()
     local by = bossBy()
     if by and current and not current.boss then
         current.boss = by

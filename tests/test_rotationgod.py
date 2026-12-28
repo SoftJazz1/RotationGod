@@ -87,16 +87,21 @@ HIDE = 'Game.dungeon = true Game.hide = { power=true, auras=true, cooldowns=true
 def pull(lua, more, s=15):
     lua.execute('Game.bleeds = 0 Game.combat = false Game.stealth = false Game.cd = {} Mob = Enemy("elite") %s Target(Mob) Sim.Wait(12)' % more); n = names(follow(lua, s)); return lua.eval('Game.bleeds')
 lua = start('Subtlety', HIDE); got = [pull(lua, 'Mob.immune = true') for _ in range(4)]
-check('hidden creatures: after two of a sort, no more', got == [1, 1, 0, 0], got)
+check('hidden creatures: after one of a sort, no more', got == [1, 0, 0, 0], got)
 for spec in ('Combat', 'CombatDaggers', 'Assassination'):
-    lua = start(spec, HIDE); got = [pull(lua, 'Mob.immune = true') for _ in range(3)]; want = [1, 1, 0] if lua.eval('RG.class.Bleeder(RG.Tracker.model)') else [1, 0, 0]
-    check(spec + ', hidden creatures: as many tries as bleeds are worth', got == want, got)
+    lua = start(spec, HIDE); got = [pull(lua, 'Mob.immune = true') for _ in range(3)]; want = [1, 0, 0]
+    check(spec + ', hidden creatures: one try', got == want, got)
     if spec == 'Combat': check('Combat: one is enough', got == [1, 0, 0], got)
 lua = start('Combat', HIDE + 'Game.mute = true '); got = [pull(lua, 'Mob.immune = true') for _ in range(3)]; check('a strike that lands confirms it too', got == [1, 0, 0], got)
 lua = start('Subtlety', HIDE); [pull(lua, 'Mob.immune = true') for _ in range(2)]
-check('another level still gets Garrote', pull(lua, 'Mob.level = 59') > 0)
-lua = start('Subtlety', HIDE); got = [pull(lua, x) for x in ('Mob.immune = true', '', 'Mob.immune = true', 'Mob.immune = true', '')]
-check('a sort where some bleed is always tried', got[0] == 1 and all(got[i] > 0 for i in range(5)), got)
+check('one level apart is the same sort', pull(lua, 'Mob.level = 59') == 0 and pull(lua, 'Mob.level = 61') == 0)
+check('further apart still gets Garrote', pull(lua, 'Mob.level = 57') > 0)
+lua = start('Subtlety', HIDE); pull(lua, 'Mob.immune = true'); saved = lua.eval('RotationGodDB.sorts.day'); keep = lua.eval('(function() local s = "" for k, v in pairs(RotationGodDB.sorts.seen) do for l, n in pairs(v) do s = s .. ("[%q]={[%d]={immune=%d,bled=%d}}"):format(k, l, n.immune, n.bled) end end return s end)()')
+for day, want in ((saved, 0), ('2020-01-01', 1)):
+    lua = start('Subtlety', HIDE + 'RotationGodDB = { sorts = { day = "%s", seen = { %s } } } ' % (day, keep)); got = pull(lua, 'Mob.immune = true'); check('after a reload, saved ' + day + ': ' + str(want), got == want, (got, keep))
+lua = start('Subtlety', HIDE); pull(lua, 'Mob.immune = true'); lua.execute('Sim.Fire("ENCOUNTER_START")'); check('a boss of that sort still gets one try', pull(lua, 'Mob.immune = true') == 1)
+lua = start('Subtlety', HIDE); got = [pull(lua, x) for x in ('', 'Mob.immune = true', 'Mob.immune = true', 'Mob.immune = true')]
+check('a sort where some bleed is tried until most were immune', got[0] > 0 and got[1:] == [1, 1, 0], got)
 check('report says what was heard', 'bleed on a hidden creature: IMMUNE' in lua.eval('RG.Report.Text()'), lua.eval('RG.Report.Text()')[-900:])
 lua = immune('Subtlety'); lua.execute('Sim.Fire("UNIT_SPELLCAST_SUCCEEDED", "player", "cast", 11290) Sim.Fire("UNIT_COMBAT", "target", "IMMUNE", "", 0, 0) Sim.Wait(0.2)'); check('immune without a school counts', lua.eval('RG.Tracker.model.noBleed') is True)
 check('report counts them', 'Immune to bleeds: noticed 1 times, 0 creatures' in lua.eval('RG.Report.Text()'))
