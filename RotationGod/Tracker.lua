@@ -478,7 +478,8 @@ function Tracker.Read()
     model.maybeBoss = want == "boss" and likelyBoss()
     model.noBleed = noBleed(now)
     model.openStealth = RG.db.stealth
-    model.useVanish = RG.db.vanish and (Ask("IsInGroup") or false)
+    -- Vanish takes a Flash Powder.
+    model.useVanish = RG.db.vanish and Ask("C_Item.GetItemCount", 5140) ~= 0 and (Ask("IsInGroup") or false)
     class.Prepare(model, RG.db.backstab)
     for key, enemy in pairs(memory) do if now - (enemy.seen or now) > 60 then memory[key] = nil end end
     return model

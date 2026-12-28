@@ -7,7 +7,7 @@ def check(name, ok, more=''):
     if ok: passed += 1
     else: failed += 1; print('FAILED:', name, more)
 def start(spec, setup='', kind='worldboss'):
-    lua = H.boot(spec + '() ' + setup); lua.execute('Target(Enemy("%s")) Sim.Wait(0.2)' % kind); return lua
+    lua = H.boot('Game.items[5140] = 20 ' + spec + '() ' + setup); lua.execute('Target(Enemy("%s")) Sim.Wait(0.2)' % kind); return lua
 def follow(lua, s=60): return [(r[1], round(r[2] - 100, 1), r[3], r[4]) for r in lua.eval('Follow(%d)' % s).values()]
 def names(log): return [r[0] for r in log]
 HIDDEN = 'Game.hide = { power=true, points=%s, auras=true, cooldowns=true, guid=true } '
@@ -242,6 +242,32 @@ lua = start('Combat'); lua.execute('RotationGodMinimapButton:Click() RG.Set("spe
 seen = lua.eval("""(function() local n = {} for _, f in ipairs(Sim.frames) do if f.label and f._shown and ({ ["Sinister Strike"] = 1, Venom = 1, Mutilate = 1, ["Death Mark"] = 1 })[f.label:GetText()] then n[#n + 1] = f.label:GetText() end end return table.concat(n, ",") end)()""")
 check('settings: only the picked spec shows its builds', set(seen.split(',')) == {'Sinister Strike', 'Venom'}, seen)
 
+# Poisons: a small window of its own
+BLADES = 'Game.gear = { [16] = 60, [17] = 61 } Game.poison = { [0] = 1800, [1] = 1800 } Game.resting = false IsResting = function() return Game.resting end C_Item.GetWeaponEnchantInfo = function(slot) if Game.secret then return { { hasEnchant = Hidden(true), timeLeft = Hidden(5) } } end local left = (Game.poison[slot] or 0) - (Sim.now - 100) if left <= 0 then return {} end return { { hasEnchant = true, timeLeft = left * 1000, charges = 0 } } end '
+def pois(lua, more=''):
+    lua.execute(more + ' Sim.Wait(0.7)')
+    return lua.eval("""(function() if not RotationGodPoisons:IsShown() then return "" end local n = {} for _, f in ipairs(Sim.frames) do if f.hand and f.say and f._shown then n[#n + 1] = f.hand:GetText() .. ": " .. f.say:GetText() end end return table.concat(n, ", ") end)()""")
+p = start('Subtlety', BLADES)
+check('poisons on: nothing shown', pois(p) == '', pois(p))
+check('running low', pois(p, 'Game.poison[1] = Sim.now - 100 + 115') == 'Off hand: 2 min left', pois(p))
+check('last minute', pois(p, 'Game.poison[1] = Sim.now - 100 + 30') == 'Off hand: Under 1 min', pois(p))
+check('gone', pois(p, 'Game.poison[1] = 0') == 'Off hand: No poison', pois(p))
+check('both', pois(p, 'Game.poison[0] = 0') == 'Main hand: No poison, Off hand: No poison', pois(p))
+check('shown without a target too', pois(p, 'Target(nil)') != '' and not p.eval('RotationGodBar:IsShown()'))
+check('not while resting', pois(p, 'Game.resting = true') == '')
+check('back when you leave', pois(p, 'Game.resting = false') != '')
+check('no weapon in the off hand', pois(p, 'Game.gear[17] = nil') == 'Main hand: No poison', pois(p))
+check('a held item is no weapon', pois(p, 'Game.gear[17] = 150') == 'Main hand: No poison', pois(p))
+check('fresh poison: gone', pois(p, 'Game.gear[17] = 61 Game.poison = { [0] = 9999, [1] = 9999 }') == '')
+check('hidden in a fight: goes by the last time', pois(p, 'Game.poison = { [0] = Sim.now - 100 + 200, [1] = 9999 } Sim.Wait(0.7) Game.secret = true Sim.Wait(60)') == 'Main hand: 3 min left', pois(p))
+check('and counts down to nothing', pois(p, 'Sim.Wait(150)') == 'Main hand: No poison', pois(p))
+check('switched off', pois(p, 'RG.Set("poisons", false)') == '')
+p = start('Subtlety', BLADES); check('something to drag while the settings are open', pois(p, 'RotationGodMinimapButton:Click()') == 'Poisons: All good', pois(p))
+check('gone when they close', pois(p, 'RotationGodMinimapButton:Click()') == '')
+p = start('Subtlety', BLADES + 'C_Item.GetWeaponEnchantInfo = nil '); check('a client that lacks it: silent', pois(p) == '')
+p = start('Subtlety', BLADES + 'Game.poison = {} UnitLevel = function() return 15 end '); check('not before poisons', pois(p) == '')
+p = start('Combat', 'Game.group = true Game.items[5140] = 0 '); check('no Flash Powder: no Vanish', 'Vanish' not in names(follow(p, 45)))
+
 # How much work it is: a minute of fighting, drawn and planned ten times a second
 t = time.time(); lua = start('Subtlety', HIDDEN % 'true'); follow(lua, 60); ms = (time.time() - t) * 1000 / 60; check('light enough', ms < 40, ms)
 if len(sys.argv) > 1:
@@ -249,6 +275,7 @@ if len(sys.argv) > 1:
     out = sys.argv[1]
     lua = start('Subtlety', 'Game.bars = { [16511] = { 3 }, [1329549] = { 62 }, [11290] = { 1 }, [1325758] = { 5 } } Game.keys = { ACTIONBUTTON1 = "1", ACTIONBUTTON3 = "3", ACTIONBUTTON5 = "R", MULTIACTIONBAR1BUTTON2 = "SHIFT-E" } ')
     follow(lua, 4); H.shot(lua, out + '/bar.png', (480, 520, 800, 660)); lua.execute('RotationGodMinimapButton:Click()'); H.shot(lua, out + '/settings.png', (480, 20, 1180, 790)); H.shot(lua, out + '/minimap.png', (1080, 0, 1280, 200))
+    lua = start('Subtlety', BLADES + 'Game.poison = { [1] = 110 } '); lua.execute('Sim.Wait(1)'); H.shot(lua, out + '/poisons.png', (480, 520, 800, 700))
     lua = start('Combat', 'RotationGodDB = { spec = 3, build = "deathmark" } '); lua.execute('RotationGodMinimapButton:Click()'); H.shot(lua, out + '/settings2.png', (480, 20, 1180, 790))
     lua = start('Combat', 'Build("00530320201-3200132202012") Game.free = 13 Game.talents[14079] = 2 RotationGodDB = { spec = 2, build = "sinister" } '); lua.execute('OpenTalents()'); H.shot(lua, out + '/talents.png', (30, 40, 1250, 780))
 print('%d passed, %d failed' % (passed, failed)); sys.exit(failed > 0)

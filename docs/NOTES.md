@@ -87,3 +87,9 @@ From a 0.2.9 report (Death Mark build, dungeon): IMMUNE came twice, on two enemi
 - Confirmed in game with 0.2.11: Premeditation suggested and used at a boss, Preparation in a boss fight (0.2.10).
 
 Confirmed in game with 0.2.12 (Scholomance, Death Mark build): four bosses remembered with their room's name, so `GetSubZoneText` is readable in dungeons. Not confirmed yet: the opening Premeditation on a remembered boss. The player reports top damage on the last boss, 720 DPS.
+
+## Poison reminder (0.2.13)
+
+A small window under the icons, dragged on its own while the settings are open (`RotationGodDB.poisonAt`). One row for each weapon without a poison or with less than 3 minutes left. Not while resting, dead, below level 20, or with the icons hidden.
+- Read with `C_Item.GetWeaponEnchantInfo` (0 main hand, 1 off hand; `timeLeft` in milliseconds, as the game's own buff frame uses it). If a fight hides it, the last reading counts down. Any temporary weapon coating counts, sharpening stones too. Not confirmed in game.
+- Vanish is not suggested without a Flash Powder (item 5140) in the bags.

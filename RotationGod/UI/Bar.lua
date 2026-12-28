@@ -5,6 +5,7 @@ local FONT = "Interface\\AddOns\\RotationGod\\Media\\Fonts\\Inter-SemiBold.ttf"
 local WHITE = "Interface\\Buttons\\WHITE8X8"
 local GAP, MOST = 6, 6
 local bar, icons = nil, {}
+local place
 
 local function newIcon(i)
     local f = CreateFrame("Frame", nil, bar)
@@ -55,6 +56,7 @@ function RG.Layout()
     end
     -- Clicks go through the icons, except while the settings are open.
     bar:EnableMouse(RG.SettingsShown and RG.SettingsShown() or false)
+    if RG.PlaceNote then RG.PlaceNote() end
 end
 
 ---------------------------------------------------------------------------------- key bindings
@@ -87,6 +89,94 @@ local function picture(key)
     else icon = Ask("C_Spell.GetSpellTexture", RG.Tracker.model.spell[key] or spell.ids[1]) end
     pictures[key] = icon
     return icon
+end
+
+---------------------------------------------------------------------------------- poisons
+-- A small window of its own, one row for each weapon without a poison or with one about to run out.
+local HANDS = { { slot = 0, gear = 16, name = "Main hand" }, { slot = 1, gear = 17, name = "Off hand" } }
+local LOW = 180                                     -- seconds
+local WEAPON, FISHING = 2, 20
+local note, rows, lastLook = nil, {}, -10
+
+local function placeNote()
+    note:ClearAllPoints()
+    local at = RG.db.poisonAt
+    if type(at) == "table" and tonumber(at[1]) and tonumber(at[2]) then note:SetPoint("CENTER", UIParent, "CENTER", at[1], at[2])
+    elseif RG.db.grow == "DOWN" then note:SetPoint("BOTTOMLEFT", bar, "TOPLEFT", 0, 10)
+    else note:SetPoint("TOPLEFT", bar, "BOTTOMLEFT", 0, -10) end
+end
+function RG.PlaceNote() if note then placeNote() end end
+function RG.ResetPlace() RG.db.at, RG.db.poisonAt = nil, nil place() placeNote() end
+
+-- Seconds left on the poison: 0 when there is none, nil when there is no weapon or the game won't say.
+local function poisonLeft(hand, now)
+    local item = Ask("GetInventoryItemID", "player", hand.gear)
+    if not item or not C_Item or not C_Item.GetItemInfoInstant then return end
+    local _, _, _, _, _, kind, sub = C_Item.GetItemInfoInstant(item)
+    if kind ~= WEAPON or sub == FISHING then return end
+    if hand.item ~= item then hand.item, hand.ends = item, nil end
+    local list = Ask("C_Item.GetWeaponEnchantInfo", hand.slot)
+    if type(list) ~= "table" then return hand.ends and math.max(0, hand.ends - now) end
+    local left = 0
+    for _, one in pairs(list) do
+        local has, ms = RG.Plain(one.hasEnchant), RG.Plain(one.timeLeft)
+        -- Hidden: go by the last time it could be read.
+        if has == nil or has and not ms then return hand.ends and math.max(0, hand.ends - now) end
+        if has then left = math.max(left, ms / 1000) end
+    end
+    hand.ends = now + left
+    return left
+end
+
+local function newRow(i)
+    local f = CreateFrame("Frame", nil, note)
+    f:SetSize(174, 26)
+    f:SetPoint("TOPLEFT", note, "TOPLEFT", 0, -(i - 1) * 30)
+    f.edge = f:CreateTexture(nil, "BACKGROUND")
+    f.back = f:CreateTexture(nil, "BORDER")
+    f.mark = f:CreateTexture(nil, "ARTWORK")
+    for _, t in ipairs({ f.edge, f.back, f.mark }) do t:SetTexture(WHITE) end
+    f.edge:SetVertexColor(0.188, 0.212, 0.255, 1)
+    f.back:SetVertexColor(0.067, 0.071, 0.094, 0.95)
+    f.edge:SetPoint("TOPLEFT", f, "TOPLEFT", 0, 0)
+    f.edge:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", 0, 0)
+    f.back:SetPoint("TOPLEFT", f, "TOPLEFT", 1, -1)
+    f.back:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -1, 1)
+    f.mark:SetPoint("TOPLEFT", f, "TOPLEFT", 1, -1)
+    f.mark:SetPoint("BOTTOMRIGHT", f, "BOTTOMLEFT", 4, 1)
+    f.hand, f.say = f:CreateFontString(nil, "OVERLAY"), f:CreateFontString(nil, "OVERLAY")
+    f.hand:SetPoint("LEFT", f, "LEFT", 12, 0)
+    f.say:SetPoint("RIGHT", f, "RIGHT", -10, 0)
+    for _, text in ipairs({ f.hand, f.say }) do text:SetFont(FONT, 12, "") text:SetTextColor(0.945, 0.953, 0.969, 1) end
+    return f
+end
+
+local function updateNote(now, force)
+    if not force and now - lastLook < 0.5 then return end
+    lastLook = now
+    local moving = RG.SettingsShown and RG.SettingsShown() or false
+    local used = 0
+    local function put(name, text, r, g, b)
+        used = used + 1
+        rows[used] = rows[used] or newRow(used)
+        rows[used].hand:SetText(name)
+        rows[used].say:SetText(text)
+        rows[used].say:SetTextColor(r, g, b, 1)
+        rows[used].mark:SetVertexColor(r, g, b, 1)
+    end
+    if RG.class.poisons and RG.db.poisons and RG.db.shown and (moving or not Ask("IsResting") and not Ask("UnitIsDeadOrGhost", "player")) and (Ask("UnitLevel", "player") or 0) >= 20 then
+        for _, hand in ipairs(HANDS) do
+            local left = poisonLeft(hand, now)
+            if left and left <= 0 then put(hand.name, "No poison", 0.937, 0.447, 0.447)
+            elseif left and left < LOW then put(hand.name, left < 60 and "Under 1 min" or ("%d min left"):format(math.ceil(left / 60)), 0.949, 0.722, 0.353) end
+        end
+        -- Something to drag while the settings are open.
+        if used == 0 and moving then put("Poisons", "All good", 0.259, 0.788, 0.576) end
+    end
+    for i, f in ipairs(rows) do f:SetShown(i <= used) end
+    note:SetSize(174, math.max(1, used) * 30 - 4)
+    note:EnableMouse(moving)
+    note:SetShown(used > 0)
 end
 
 ---------------------------------------------------------------------------------- showing it
@@ -125,6 +215,7 @@ function RG.Update(now)
     local t = GetTime()
     if not now and t - lastRun < 0.1 then return end
     lastRun = t
+    updateNote(t, now)
     local state = RG.Tracker.Read()
     if not wanted() then bar:Hide() RG.plan = nil return end
     RG.plan = RG.Engine.Plan(RG.class, state, RG.db.upcoming + 1)
@@ -132,13 +223,12 @@ function RG.Update(now)
     bar:Show()
 end
 
-local function place()
+function place()
     bar:ClearAllPoints()
     local at = RG.db.at
     if type(at) == "table" and tonumber(at[1]) and tonumber(at[2]) then bar:SetPoint("CENTER", UIParent, "CENTER", at[1], at[2])
     else bar:SetPoint("CENTER", UIParent, "CENTER", 0, -190) end
 end
-function RG.ResetPlace() RG.db.at = nil place() end
 
 RG.OnStart(function()
     bar = CreateFrame("Frame", "RotationGodBar", UIParent)
@@ -156,6 +246,22 @@ RG.OnStart(function()
         place()
     end)
     place()
+    note = CreateFrame("Frame", "RotationGodPoisons", UIParent)
+    note:SetSize(174, 26)
+    note:SetFrameStrata("MEDIUM")
+    note:SetMovable(true)
+    note:SetClampedToScreen(true)
+    note:RegisterForDrag("LeftButton")
+    note:SetScript("OnDragStart", function(self) self:StartMoving() end)
+    note:SetScript("OnDragStop", function(self)
+        self:StopMovingOrSizing()
+        local x, y = self:GetCenter()
+        local mx, my = UIParent:GetCenter()
+        RG.db.poisonAt = { x - mx, y - my }
+        placeNote()
+    end)
+    placeNote()
+    note:Hide()
     RG.Layout()
     bar:Hide()
     local clock = CreateFrame("Frame")

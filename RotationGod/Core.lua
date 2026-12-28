@@ -1,6 +1,6 @@
 -- RotationGod only shows icons. It never casts, targets or presses anything.
 local NAME, RG = ...
-RG.VERSION = "0.2.12"
+RG.VERSION = "0.2.13"
 RG.classes = {}
 
 RG.DEFAULTS = {
@@ -18,6 +18,7 @@ RG.DEFAULTS = {
     backstab = "auto",
     spec = 0,            -- talent advice: the tree you want, 0 for the build closest to yours
     build = "",          -- and the build in it
+    poisons = true,      -- the small window for poisons that ran out
     keys = true,         -- key bindings on the icons
     minimap = 215,       -- angle of the minimap button
 }
