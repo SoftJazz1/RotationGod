@@ -125,12 +125,18 @@ end
 -- From the ability's cost and the last maximum the game told, never from the energy itself.
 local function drawMark(step)
     if not power then return end
-    local cost, most = step and step.cost or 0, RG.Tracker.model.maxEnergy
+    local model = RG.Tracker.model
+    local cost, most = step and step.cost or 0, model.maxEnergy
+    -- What the game asks for it right now, where that follows discounts.
+    local live, full = step and RG.db.livePrices and model.live and model.live[step.key], step and model.cost[step.key]
+    if live and live > 0 then cost = live end
     -- With mana you wait for the cooldown, not for the bar.
     local on = cost > 0 and cost <= most and RG.class.energy ~= 0
     power.mark:SetShown(on)
     power.rim:SetShown(on)
     if not on then return end
+    -- Green: cheaper than usual, by Boot Knife or Poised.
+    if full and cost < full then power.mark:SetVertexColor(0.259, 0.788, 0.576, 1) else power.mark:SetVertexColor(0.945, 0.953, 0.969, 1) end
     power.mark:ClearAllPoints()
     power.mark:SetPoint("CENTER", power, "LEFT", 1 + (power:GetWidth() - 2) * cost / most, 0)
 end

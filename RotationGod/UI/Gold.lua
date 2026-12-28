@@ -7,13 +7,22 @@ local WHITE = "Interface\\Buttons\\WHITE8X8"
 local TEXT, MUTED, BAD = { 0.945, 0.953, 0.969 }, { 0.643, 0.675, 0.729 }, { 0.937, 0.447, 0.447 }
 local COINS = { { "g", { 0.93, 0.80, 0.33 } }, { "s", { 0.76, 0.79, 0.84 } }, { "c", { 0.80, 0.54, 0.36 } } }
 local HEIGHT = 24
-local strip, groups, clock, reset, last
+local AMBER = { 0.949, 0.722, 0.353 }
+local strip, groups, clock, reset, pause, last
 
 local function purse() return RG.Ask("GetMoney") end
 local function begin()
     local money = purse()
     RG.db.session = money and { money = money, from = time() } or nil
     if groups then for _, g in ipairs(groups) do g.wide = 0 end clock.wide = 0 end
+end
+
+-- While paused neither the time nor the gold counts. Both go on from where they were.
+local function toggle()
+    local s, money = RG.db.session, purse()
+    if not s or not money then return end
+    if s.held then s.from, s.money, s.held = s.from + time() - s.held.at, s.money + money - s.held.money, nil
+    else s.held = { at = time(), money = money } end
 end
 
 -- "11g 66s 35c". Leaves out what's zero in front, and copper where it says nothing.
@@ -46,7 +55,8 @@ end
 local function draw()
     local s = RG.db.session
     if not s then begin() s = RG.db.session end
-    local money, seconds = purse(), s and math.max(0, time() - s.from) or 0
+    local held = s and s.held
+    local money, seconds = held and held.money or purse(), s and math.max(0, (held and held.at or time()) - s.from) or 0
     if not s or not money then return end
     local made = money - s.money
     -- In the first minute the hourly number would only jump around.
@@ -76,9 +86,13 @@ local function draw()
         x = x + 12
     end
     clock:SetText(lasted(seconds))
+    local c = held and AMBER or TEXT
+    clock:SetTextColor(c[1], c[2], c[3], 1)
+    pause.play:SetShown(held ~= nil)
+    for _, t in ipairs(pause.bars) do t:SetShown(held == nil) end
     clock:SetPoint("LEFT", strip, "LEFT", x, 0)
     clock.wide = math.max(clock.wide, math.ceil(width(clock) / 8) * 8)
-    strip:SetWidth(2 * math.ceil((x + clock.wide + 30) / 2))
+    strip:SetWidth(2 * math.ceil((x + clock.wide + 54) / 2))
 end
 
 local function build()
@@ -112,7 +126,7 @@ local function build()
     strip.clock = clock
     reset = CreateFrame("Button", "RotationGodGoldReset", strip)
     reset:SetSize(24, HEIGHT)
-    reset:SetPoint("RIGHT", strip, "RIGHT", -2, 0)
+    reset:SetPoint("RIGHT", strip, "RIGHT", -26, 0)
     local icon = reset:CreateTexture(nil, "ARTWORK")
     icon:SetTexture(MEDIA .. "reset.tga")
     icon:SetSize(14, 14)
@@ -127,6 +141,31 @@ local function build()
     end)
     reset:SetScript("OnLeave", function() paint(MUTED) GameTooltip:Hide() end)
     reset:SetScript("OnClick", function() begin() draw() end)
+    pause = CreateFrame("Button", "RotationGodGoldPause", strip)
+    pause:SetSize(22, HEIGHT)
+    pause:SetPoint("RIGHT", strip, "RIGHT", -3, 0)
+    pause.play, pause.bars = pause:CreateTexture(nil, "ARTWORK"), {}
+    pause.play:SetTexture(MEDIA .. "play.tga")
+    pause.play:SetSize(12, 12)
+    pause.play:SetPoint("CENTER", pause, "CENTER", 0, 0)
+    for i = 1, 2 do
+        pause.bars[i] = pause:CreateTexture(nil, "ARTWORK")
+        pause.bars[i]:SetTexture(WHITE)
+        pause.bars[i]:SetSize(3, 10)
+        pause.bars[i]:SetPoint("CENTER", pause, "CENTER", i == 1 and -3 or 3, 0)
+    end
+    local function shade(c)
+        for _, t in ipairs({ pause.play, pause.bars[1], pause.bars[2] }) do t:SetVertexColor(c[1], c[2], c[3], 1) end
+    end
+    shade(MUTED)
+    local function tip()
+        GameTooltip:SetOwner(pause, "ANCHOR_BOTTOM")
+        GameTooltip:SetText(RG.db.session and RG.db.session.held and "Go on" or "Pause")
+        GameTooltip:Show()
+    end
+    pause:SetScript("OnEnter", function() shade(TEXT) tip() end)
+    pause:SetScript("OnLeave", function() shade(MUTED) GameTooltip:Hide() end)
+    pause:SetScript("OnClick", function() toggle() draw() tip() end)
     strip:EnableMouse(true)
     strip:SetMovable(true)
     strip:SetClampedToScreen(true)
@@ -156,7 +195,8 @@ end
 
 RG.OnStart(function()
     local s = RG.db.session
-    if type(s) ~= "table" or not tonumber(s.money) or not tonumber(s.from) or s.from > time() then RG.db.session = nil end
+    if type(s) ~= "table" or not tonumber(s.money) or not tonumber(s.from) or s.from > time() then RG.db.session = nil
+    elseif type(s.held) ~= "table" or not tonumber(s.held.at) or not tonumber(s.held.money) then s.held = nil end
     local f = CreateFrame("Frame")
     f:RegisterEvent("PLAYER_ENTERING_WORLD")
     f:RegisterEvent("PLAYER_MONEY")

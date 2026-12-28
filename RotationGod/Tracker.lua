@@ -74,6 +74,10 @@ function Tracker.Learn()
     local class = RG.class
     if not class then return end
     model.talent, Tracker.trees = readTalents(class)
+    -- With the same talents and rank the full price stays: right now a discount may be up.
+    local build, had = table.concat(Tracker.trees or {}, "/"), {}
+    if build == Tracker.build then for key, id in pairs(model.spell) do had[key] = { id, model.cost[key] } end end
+    Tracker.build = build
     for key, spell in pairs(class.spells) do
         model.known[key], model.spell[key] = false, nil
         for rank = #spell.ids, 1, -1 do
@@ -82,6 +86,8 @@ function Tracker.Learn()
             if not model.known[key] and not spell.item and knows(id) then model.known[key], model.rank[key], model.spell[key] = true, rank, id end
         end
         model.cost[key] = model.spell[key] and readCost(model.spell[key]) or nil
+        local was = had[key]
+        if was and was[1] == model.spell[key] and was[2] then model.cost[key] = math.max(model.cost[key] or 0, was[2]) end
     end
     model.mainDagger, model.offDagger = dagger(16), dagger(17)
     Tracker.Items()
@@ -195,14 +201,25 @@ local function readPower(now)
 end
 
 local function readCosts()
+    model.live = model.live or {}
     for key, id in pairs(model.spell) do
         local cost = readCost(id)
+        model.live[key] = cost
+        -- Seen once below the full price: then this client's prices follow discounts, and can be trusted both ways.
+        if cost and model.cost[key] and cost < model.cost[key] then RG.db.livePrices = true end
         -- Short discounts come and go. The full price is the highest one seen.
         if cost and cost > (model.cost[key] or 0) then model.cost[key] = cost end
         if RG.class.spells[key].cast then
             local info = Ask("C_Spell.GetSpellInfo", id)
             local ms = type(info) == "table" and Plain(info.castTime)
             if ms and ms > 0 then model.castTime[key] = ms / 1000 end
+        end
+    end
+    -- A Shank that missed leaves no discount. A finisher at its full price says so.
+    if RG.db.livePrices and model.buff.bootKnife and model.t - last.t > 0.4 then
+        for key in pairs(model.spell) do
+            local live = RG.class.spells[key].finisher and model.live[key]
+            if live and live > 0 and live == model.cost[key] then model.buff.bootKnife = nil break end
         end
     end
 end
@@ -609,7 +626,7 @@ function Tracker.Read()
     if class.touch then readPlace(now) end
     readPower(now)
     checkMiss(now)
-    if now - (Tracker.priced or 0) >= 1 then Tracker.priced = now readCosts() end
+    if now - (Tracker.priced or 0) >= 0.2 then Tracker.priced = now readCosts() end
     readCooldowns(now)
     readBuffs()
     readDebuffs()

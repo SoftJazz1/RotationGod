@@ -329,6 +329,7 @@ if len(sys.argv) > 1:
 
 # The gold strip
 GOLD = """
+function GameTooltip:SetText() end
 function Strip() local f = RotationGodGold if not f or not f._shown then return "" end local out = {}
     for _, g in ipairs(f.groups) do local t = {} for _, p in ipairs(g.parts) do if p._text ~= "" then t[#t + 1] = p._text end end out[#out + 1] = g.label._text .. " " .. table.concat(t, " ") end return table.concat(out, ", ") .. ", " .. f.clock._text end
 function Enter(login) Sim.Fire("PLAYER_ENTERING_WORLD", login, not login) end
@@ -350,9 +351,31 @@ g = gold(); g.execute('local p = RotationGodGold p.StopMovingOrSizing = function
 for loaded in ('true', 'false'):
     for money in (0, 5, 116635, 98765432, -98765432):
         g = gold(); g.execute('Sim.fontsLoaded = %s RotationGodGoldReset:Click() Sim.now = Sim.now + 4000 Game.money = 1130000 + %d Sim.Wait(1.1) Sim.fontsLoaded = true' % (loaded, money))
-        bad = g.eval("""(function() local f, out = RotationGodGold, "" local l, _, r = Rect(f) local at, row = l + 4, {} for _, s in ipairs(f.groups) do row[#row + 1] = s.label for _, p in ipairs(s.parts) do if p._text ~= "" then row[#row + 1] = p end end end row[#row + 1] = f.clock row[#row + 1] = RotationGodGoldReset
+        bad = g.eval("""(function() local f, out = RotationGodGold, "" local l, _, r = Rect(f) local at, row = l + 4, {} for _, s in ipairs(f.groups) do row[#row + 1] = s.label for _, p in ipairs(s.parts) do if p._text ~= "" then row[#row + 1] = p end end end row[#row + 1] = f.clock row[#row + 1] = RotationGodGoldReset row[#row + 1] = RotationGodGoldPause
             for _, t in ipairs(row) do local a, _, b = Rect(t) if a < at - 0.5 then out = out .. " " .. (t._text or "reset") end at = b end if at > r + 0.5 then out = out .. " outside" end return out end)()"""); check('gold strip: nothing overlaps, %d, font loaded %s' % (money, loaded), bad == '', bad)
 if len(sys.argv) > 1: g = gold(); g.execute('Sim.fontsLoaded = true Sim.now = Sim.now + 1102 Game.money = 1130000 + 116635 Sim.Wait(1)'); H.shot(g, sys.argv[1] + '/gold.png', (420, 0, 860, 40))
+
+g = gold(); g.execute('Sim.now = Sim.now + 600 Game.money = 1130000 + 50000 Sim.Wait(1) RotationGodGoldPause:Click() Sim.Wait(0.1)'); was = g.eval('Strip()'); check('pause: as it was', was.startswith('Session 5g 0s 0c, Per hour 29g 9') and was.endswith(', 10m 01s'), was)
+g.execute('Sim.now = Sim.now + 3000 Game.money = 9 Sim.Fire("PLAYER_MONEY") Sim.Wait(1.1)'); check('paused: time and gold stand still', g.eval('Strip()') == was, g.eval('Strip()'))
+g.execute('Enter(false) Sim.Wait(0.1)'); check('still paused after a reload', g.eval('Strip()') == was)
+g.execute('RotationGodGoldPause:Click() Sim.Wait(0.1)'); check('goes on from there', g.eval('Strip()') == was, g.eval('Strip()')); g.execute('Game.money = 10009 Sim.now = Sim.now + 60 Sim.Wait(0.1)'); check('and counts again', g.eval('Strip()').startswith('Session 6g 0s 0c') and g.eval('Strip()').endswith(', 11m 01s'), g.eval('Strip()'))
+g.execute('RotationGodGoldPause:Click() RotationGodGoldReset:Click() Sim.now = Sim.now + 5 Sim.Wait(0.1)'); check('reset while paused: a new session that runs', g.eval('Strip()') == 'Session 0c, Per hour -, 0m 05s', g.eval('Strip()'))
+g.execute('RotationGodGoldPause:Click() Enter(true) Sim.now = Sim.now + 5 Sim.Wait(0.1)'); check('logging in starts one that runs', g.eval('Strip()').endswith('0m 05s'), g.eval('Strip()'))
+if len(sys.argv) > 1: g = gold(); g.execute('Sim.fontsLoaded = true Sim.now = Sim.now + 1102 Game.money = 1130000 + 116635 Sim.Wait(1)'); H.shot(g, sys.argv[1] + '/gold1.png', (420, 0, 860, 40)); g.execute('RotationGodGoldPause:Click()'); H.shot(g, sys.argv[1] + '/gold2.png', (420, 0, 860, 40))
+
+# What an ability costs right now: the line under the icons
+PRICE = """
+local plain = C_Spell.GetSpellPowerCost
+C_Spell.GetSpellPowerCost = function(id) local c = plain(id) if c and Game.less and (Game.less.all or RG.class.spells.eviscerate.ids[RG.Tracker.model.rank.eviscerate] == id) then c[1].cost = c[1].cost - (Game.less.all or Game.less.finisher) end return c end
+function Mark(key) local m = RG.Tracker.model for _, f in ipairs(Sim.frames) do if f.fill and f.mark then local p, w = f.mark._points.CENTER, f:GetWidth() return f.mark._shown and math.floor((p[3] - 1) / (w - 2) * m.maxEnergy + 0.5), f.mark._color[1] < 0.5 end end end
+"""
+def price(more=''): lua = start('Subtlety', PRICE + 'Game.cp = 5 ' + more); lua.execute('Sim.Wait(1)'); return lua
+c = price(); full = c.eval('RG.Tracker.model.cost.eviscerate'); check('full price', full == 35, full)
+c.execute('Game.less = { finisher = 10 } Sim.Wait(0.5)'); check('a discount in the game is noticed, the full price kept', c.eval('RG.db.livePrices') is True and c.eval('RG.Tracker.model.live.eviscerate') == 25 and c.eval('RG.Tracker.model.cost.eviscerate') == 35)
+c.execute('Sim.Fire("SPELLS_CHANGED") Sim.Wait(0.05)'); check('reading the spells again during it keeps it too', c.eval('RG.Tracker.model.cost.eviscerate') == 35)
+c.execute('Game.less = nil Sim.Wait(0.5) RG.Tracker.model.buff.bootKnife = Sim.now + 9 Sim.Wait(0.5)'); check('full price in the game: no Boot Knife', c.eval('RG.Tracker.model.buff.bootKnife') is None)
+c = price(); c.execute('Game.hide.auras = true Game.combat = true RG.Tracker.model.buff.bootKnife = Sim.now + 9 Sim.Wait(0.5)'); check('prices never seen to change: goes by the casts', c.eval('RG.Tracker.model.buff.bootKnife') is not None)
+c = price('Game.combat = true Game.cd[1329549] = { 100, 60 } Game.buffs = {} '); c.execute('RG.db.livePrices = true Game.cp = 0 for id in pairs(Costs) do if RG.Tracker.model.spell.hemorrhage ~= id then Game.cd[id] = { Sim.now, 60 } end end Game.cd[14183], Game.cd[1856], Game.cd[1857], Game.cd[14185], Game.cd[14177], Game.cd[1259799] = { Sim.now, 90 }, { Sim.now, 90 }, { Sim.now, 90 }, { Sim.now, 90 }, { Sim.now, 90 }, { Sim.now, 90 } Sim.Wait(0.5)'); at, green = c.eval('Mark()'); key = ''; check('full price: white line', green is False, (at, green, key)); c.execute('Game.less = { all = 10 } Sim.Wait(0.5)'); low, green = c.eval('Mark()'); check('discount: green line, 10 lower', green is True and at - low == 10, (at, low, green))
 
 # Poisons: a small window of its own
 BLADES = 'Game.gear = { [16] = 60, [17] = 61 } Game.poison = { [0] = 1800, [1] = 1800 } Game.resting = false IsResting = function() return Game.resting end C_Item.GetWeaponEnchantInfo = function(slot) if Game.secret then return { { hasEnchant = Hidden(true), timeLeft = Hidden(5) } } end local left = (Game.poison[slot] or 0) - (Sim.now - 100) if left <= 0 then return {} end return { { hasEnchant = true, timeLeft = left * 1000, charges = 0 } } end '

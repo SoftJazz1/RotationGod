@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.9.1
+
+- **Gold tracker:** a pause button next to reset. While paused, neither time nor gold counts.
+- **Energy bar:** the line turns green when the next ability costs less than usual. Boot Knife takes 10 off the next finisher after Shank, so Eviscerate is ready at 25 instead of 35 then.
+- **Fixed:** after a Shank that missed, the line could still show that discount.
+
+**Known limits**
+
+- The gold tracker works in the game. The pause button, the green line and the fix are tested in a simulation so far.
+- The fix goes by the prices the game reports. If those don't follow discounts, the addon works it out from your casts, as before.
+
 ## 0.9.0
 
 - **Gold tracker:** a thin strip for the top of your screen with the gold you made this session, how much that is an hour, and the time. The arrow starts a new session. Off by default: switch it on under Extras. Works for every class.

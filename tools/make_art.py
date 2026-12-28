@@ -16,3 +16,7 @@ m = Image.new('L', (N * SS, N * SS), 0); d = ImageDraw.Draw(m)
 d.arc([*P(3.5, 3.5), *P(20.5, 20.5)], -20, 270, fill=255, width=int(2.4 * k))
 d.polygon([P(12, 0.4), P(18.2, 4.7), P(12, 9)], fill=255)
 img = Image.new('RGBA', (N, N), (255, 255, 255, 0)); img.putalpha(m.resize((N, N), Image.LANCZOS)); img.save(os.path.join(OUT, 'reset.tga'), compression=None)
+
+# Play, for a paused gold session.
+m = Image.new('L', (N * SS, N * SS), 0); ImageDraw.Draw(m).polygon([P(5, 2), P(21, 12), P(5, 22)], fill=255)
+img = Image.new('RGBA', (N, N), (255, 255, 255, 0)); img.putalpha(m.resize((N, N), Image.LANCZOS)); img.save(os.path.join(OUT, 'play.tga'), compression=None)
