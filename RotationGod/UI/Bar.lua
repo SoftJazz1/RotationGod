@@ -32,6 +32,47 @@ local function newIcon(i)
     return f
 end
 
+-- Combo points: five pieces of an arc that hugs the big icon, filled from the bottom. All five turn gold.
+local MOON = "Interface\\AddOns\\RotationGod\\Media\\moon"
+local moon
+local function buildMoon()
+    moon = CreateFrame("Frame", nil, bar)
+    moon.back = moon:CreateTexture(nil, "BACKGROUND")
+    moon.back:SetTexture(MOON .. "_back.tga")
+    moon.back:SetVertexColor(0.067, 0.071, 0.094, 0.9)
+    for i = 1, 5 do
+        moon[i] = moon:CreateTexture(nil, "ARTWORK")
+        moon[i]:SetTexture(MOON .. i .. ".tga")
+    end
+end
+local function moonOn() return RG.class and RG.class.points and RG.db.points or false end
+local function placeMoon()
+    if not moon then buildMoon() end
+    -- The pictures run from 1.95 to 0.45 left of the icon's middle and 1.5 up and down, in half icons. On the other side when the icons go left.
+    local half, left = RG.db.size / 2, RG.db.grow == "LEFT"
+    moon:SetSize(1.5 * half, 3 * half)
+    moon:ClearAllPoints()
+    if left then moon:SetPoint("RIGHT", icons[1], "CENTER", 1.95 * half, 0) else moon:SetPoint("LEFT", icons[1], "CENTER", -1.95 * half, 0) end
+    for i = 0, 5 do
+        local t = moon[i] or moon.back
+        t:ClearAllPoints()
+        t:SetPoint("TOPLEFT", moon, "TOPLEFT", 0, 0)
+        t:SetPoint("BOTTOMRIGHT", moon, "BOTTOMRIGHT", 0, 0)
+        t:SetTexCoord(left and 1 or 0, left and 0 or 1, 0, 1)
+    end
+    moon.shown = nil
+    moon:SetShown(moonOn())
+end
+local function drawMoon(cp)
+    if moon.shown == cp then return end
+    moon.shown = cp
+    for i = 1, 5 do
+        if i > cp then moon[i]:SetVertexColor(0.188, 0.212, 0.255, 1)
+        elseif cp >= 5 then moon[i]:SetVertexColor(0.949, 0.722, 0.353, 1)
+        else moon[i]:SetVertexColor(0.412, 0.655, 1, 1) end
+    end
+end
+
 function RG.Layout()
     if not bar then return end
     local db = RG.db
@@ -54,6 +95,7 @@ function RG.Layout()
         f.wait:SetFont(FONT, math.max(9, math.floor(size * 0.27)), "OUTLINE")
         f:SetShown(i <= count)
     end
+    placeMoon()
     -- Clicks go through the icons, except while the settings are open.
     bar:EnableMouse(RG.SettingsShown and RG.SettingsShown() or false)
     if RG.PlaceNote then RG.PlaceNote() end
@@ -104,8 +146,11 @@ local function placeNote()
     -- Held by its top corner, so it stays put as rows come and go.
     local at = RG.db.noteAt
     if type(at) == "table" and tonumber(at[1]) and tonumber(at[2]) then note:SetPoint("TOPLEFT", UIParent, "CENTER", at[1], at[2])
-    elseif RG.db.grow == "DOWN" then note:SetPoint("BOTTOMLEFT", bar, "TOPLEFT", 0, 10)
-    else note:SetPoint("TOPLEFT", bar, "BOTTOMLEFT", 0, -10) end
+    else
+        -- Clear of the arc's ends.
+        local gap = moonOn() and math.floor(RG.db.size * 0.22 + 4) or 10
+        if RG.db.grow == "DOWN" then note:SetPoint("BOTTOMLEFT", bar, "TOPLEFT", 0, gap) else note:SetPoint("TOPLEFT", bar, "BOTTOMLEFT", 0, -gap) end
+    end
 end
 function RG.PlaceNote() if note then placeNote() end end
 function RG.ResetPlace() RG.db.at, RG.db.noteAt = nil, nil place() placeNote() end
@@ -227,6 +272,7 @@ function RG.Update(now)
     if not wanted() then bar:Hide() RG.plan = nil return end
     RG.plan = RG.Engine.Plan(RG.class, state, RG.db.upcoming + 1)
     draw(RG.plan)
+    drawMoon(state.cp or 0)
     bar:Show()
 end
 

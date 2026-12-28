@@ -231,6 +231,7 @@ local function build()
         switch("Vanish for a second Garrote", "With the big cooldowns, in a group only.", "vanish", y) down(38)
         switch("Thistle Tea", "When you carry some and run dry.", "items", y) down(38)
         switch("Poison and Flash Powder reminder", "A small window when you run out. Not while resting.", "poisons", y) down(38)
+        switch("Combo points", "The arc around the big icon.", "points", y) down(38)
     end
     switch("Key bindings", "Shows which key each one is on.", "keys", y) down(RG.class and RG.class.builds and 38 or 42)
     if RG.class and RG.class.builds then talentRows(y) down(80) end

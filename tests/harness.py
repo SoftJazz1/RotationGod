@@ -32,6 +32,7 @@ def shot(lua, path, crop, icons={}):
             if 'WHITE8X8' in o.file: mask = Image.new('L', (x2 - x1, y2 - y1), 255)
             else:
                 t = Image.open(local(o.file)).convert('RGBA').getchannel('A'); w, h = t.size
+                if o.uv and o.uv[1] > o.uv[2]: t = t.transpose(Image.FLIP_LEFT_RIGHT); o.uv[1], o.uv[2] = 1 - o.uv[1], 1 - o.uv[2]
                 if o.uv: t = t.crop([round(o.uv[1] * w), round(o.uv[3] * h), round(o.uv[2] * w), round(o.uv[4] * h)])
                 mask = t.resize((x2 - x1, y2 - y1), Image.LANCZOS)
             layer = Image.new('RGBA', mask.size, tuple(round(c * 255) for c in col[:3]) + (0,)); layer.putalpha(mask.point(lambda v: round(v * col[3])))

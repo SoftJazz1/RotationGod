@@ -95,3 +95,7 @@ A small window under the icons, dragged on its own while the settings are open (
 - Vanish is not suggested without a Flash Powder (item 5140) in the bags.
 - 0.2.14: also a row for Flash Powder, at none or fewer than 5, once you know Vanish.
 - 0.2.15: it can be dragged whenever you are out of combat, not only with the settings open. Kept by its top corner (`noteAt`).
+
+## Combo points (0.3.0)
+
+Five pieces of an arc left of the big icon (right of it when the icons go left), filled from the bottom, blue, all gold at five. Pictures from `tools/make_moon.py`. New picture files need a full restart of the game. Combo points were never hidden in any report.
