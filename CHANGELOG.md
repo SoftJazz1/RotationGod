@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.9.3
+
+- **Bleed immunity:** in dungeons, once one enemy was immune, Ghostly Strike is no longer suggested on others like it. It comes back on an enemy that your Rupture or Garrote worked on.
+
+**Known limits**
+
+- Tested in a simulation so far, not in the game.
+- Dungeons hide which enemy you target, so the first immune one of a kind can still get a Ghostly Strike. Bosses still get one try.
+- On enemies like that which do bleed, Garrote comes later than before.
+
 ## 0.9.2
 
 - **Gold tracker:** clearer hover texts. The buttons now say Reset, Pause and Start.

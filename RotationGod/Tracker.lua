@@ -360,7 +360,16 @@ local function noBleed(now)
     end
     return latest ~= nil and latest.last == "immune"
 end
+-- Not proven on this one, and others of its sort were immune today.
+local function doubtful()
+    local e = current
+    local seen = e and not e.id and not e.bled and e.sort and not isBoss() and sorts()[e.sort]
+    if not seen then return false end
+    for level = e.level - 1, e.level + 1 do if seen[level] and seen[level].immune > 0 then return true end end
+    return false
+end
 local function count(e, what)
+    if what == "bled" then e.bled = true end
     if e.id or not e.sort or e.counted then return end
     e.counted = true
     local all, saved = sorts()
@@ -375,7 +384,7 @@ local heard                                         -- the game does report hits
 local AVOIDED = { MISS = true, DODGE = true, PARRY = true, BLOCK = true, EVADE = true, DEFLECT = true }
 local function immune(now)
     -- It may only be shielded for a moment, so it's remembered once something else does hurt it.
-    current.immune, current.unsure = now + 15, now + 6
+    current.immune, current.unsure, current.bled = now + 15, now + 6, nil
     for key in pairs(bleeds()) do current.debuff[key] = nil end
     bleed, shrug = nil, nil
     Tracker.immunes = (Tracker.immunes or 0) + 1
@@ -637,6 +646,7 @@ function Tracker.Read()
     model.big = want == "always" or want == "boss" and model.boss
     model.maybeBoss = want == "boss" and likelyBoss()
     model.noBleed = noBleed(now)
+    model.bleedDoubt = not model.noBleed and doubtful()
     model.openStealth = RG.db.stealth
     model.group = Ask("IsInGroup") or false
     local kind = Ask("UnitClassification", "target")

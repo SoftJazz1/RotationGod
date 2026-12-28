@@ -133,6 +133,12 @@ From a 0.5.1 report (Stratholme): no elite counted as a boss in a fight, but The
 - Rooms with more than two remembered bosses were cleared once.
 - The bosses-only rule in fights is confirmed by that report (15 elites, none a boss).
 
+## Ghostly Strike in doubt (0.9.3)
+
+From a 0.9.2 report (Scholomance): Ghostly Strike was suggested on enemies the player knew to be immune. Both sorts there are mixed (immune 1 to 2, bled up to 5 a level), so after one that bled the next started over with Ghostly Strike for Garrote, 90 energy for a test. Rooms with a remembered boss skipped the memory as well.
+- While one of the sort was immune that day and this enemy hasn't bled yet: no Ghostly Strike and no Vanish for Garrote. Rupture (25) is the test. A Garrote from Stealth still counts as one.
+- Only for builds with Hemorrhage. Not on bosses.
+
 ## Hunter (0.6.0)
 
 Sources: WoWSims Forever 98b4a38, `ui/specs/hunter/dps/apls` (turret, turret_hawk, normal_weave, melee) and `sim/hunter`. Tested in the simulator and in the stand-in game, not yet in the real one.

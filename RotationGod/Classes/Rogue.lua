@@ -59,6 +59,10 @@ end
 local function useSlice(s) return T(s, "improvedSliceAndDice") >= 3 end
 -- s.noBleed: the enemy is immune to bleeds. Then Garrote, Rupture and what only serves them are out.
 local function openWounds(s) return not s.noBleed and (T(s, "bloodSplatter") > 0 or T(s, "hemorrhage") > 0) end
+-- s.bleedDoubt: others like this one were immune. Rupture is the cheap test. Ghostly Strike for a Garrote waits until a bleed held.
+local function noSetup(s)
+    return s.known.hemorrhage and (s.noBleed or s.bleedDoubt and Debuff(s, "garrote") == 0 and Debuff(s, "rupture") == 0)
+end
 local function marks(s) return s.known.deathMark or false end
 local function eurekaNow(s)
     return s.big and Ready(s, "eureka") and (not s.known.adrenalineRush or Buff(s, "adrenalineRush") > 0 or Wait(s, "adrenalineRush") > 120)
@@ -66,7 +70,7 @@ end
 -- The simulator saves energy for Ghostly Strike and a second Garrote when Garrote is about to end.
 -- Ours: only while Ghostly Strike will be ready in time. There, it always is. On a fresh enemy it may not be.
 local function saving(s)
-    return not s.noBleed and s.known.ghostlyStrike and s.known.garrote and Debuff(s, "garrote") < 6 and Wait(s, "ghostlyStrike") <= math.max(6, Debuff(s, "garrote")) and s.energy < 75
+    return not s.noBleed and not noSetup(s) and s.known.ghostlyStrike and s.known.garrote and Debuff(s, "garrote") < 6 and Wait(s, "ghostlyStrike") <= math.max(6, Debuff(s, "garrote")) and s.energy < 75
 end
 
 local list = {
@@ -76,7 +80,7 @@ local list = {
     { "garrote", when = function(s) return not s.noBleed and s.cp < 5 and Debuff(s, "garrote") == 0 end },
     -- Ours: in a group only. Alone, Vanish ends the fight.
     { "vanish", big = true, when = function(s)
-        if s.noBleed or not s.useVanish or not s.combat or s.stealth or not s.known.garrote or Debuff(s, "garrote") > 0 or s.t - (s.fought or s.t) < 1 then return false end
+        if s.noBleed or noSetup(s) or not s.useVanish or not s.combat or s.stealth or not s.known.garrote or Debuff(s, "garrote") > 0 or s.t - (s.fought or s.t) < 1 then return false end
         return s.cp < 5 and s.energy >= E.Cost(RG.classes.ROGUE, s, "garrote")
             or s.known.ghostlyStrike and Wait(s, "ghostlyStrike") > 0 and Buff(s, "ghostly") == 0
     end },
@@ -113,7 +117,7 @@ local list = {
         -- Ours: Serrated Blades only waits for Rupture when this list would use Rupture.
         return T(s, "serratedBlades") == 0 or not (s.known.rupture and openWounds(s)) or Debuff(s, "rupture") >= 3
     end },
-    { "ghostlyStrike", when = function(s) return not (s.noBleed and s.known.hemorrhage) and s.cp < 5 and Debuff(s, "garrote") <= 4 end },
+    { "ghostlyStrike", when = function(s) return not noSetup(s) and s.cp < 5 and Debuff(s, "garrote") <= 4 end },
     { "hemorrhage", when = function(s) return s.useBackstab and Debuff(s, "hemorrhage") == 0 and s.cp < 5 end },
     { "backstab", when = function(s) return s.useBackstab and s.cp < 5 and Buff(s, "ghostly") == 0 end },
     { "mutilate", when = function(s) return s.cp < 5 end },

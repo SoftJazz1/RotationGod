@@ -105,6 +105,15 @@ check('a sort where some bleed: out after the first immune one', got[0] > 0 and 
 check('report lists the sorts', 'last immune' in lua.eval('RG.Report.Text()'))
 lua.execute('Game.combat = false Mob = Enemy("elite") Target(Mob) Game.energy = 100 Sim.Wait(1) Game.stealth = true Sim.Wait(0.3) Press("Garrote") Sim.Wait(2)')
 check('your own bleed that works turns them back on', pull(lua, '') > 0)
+# A sort where some were immune: no Ghostly Strike until a bleed held
+def mixed(more='', setup=''):
+    lua = start('Subtlety', HIDE + setup); pull(lua, 'Mob.immune = true'); pull(lua, 'Mob.immune = true')
+    lua.execute('for _, s in pairs(RotationGodDB.sorts.seen) do for _, l in pairs(s) do l.last = "bled" end end Game.cp = 0 Game.cd = {} Game.bleeds = 0 Mob = Enemy("elite") %s Target(Mob) Game.combat = true Game.stealth = false Game.energy = 100 Sim.Wait(1.2)' % more); return lua
+lua = mixed('Mob.immune = true'); check('doubt: not taken for immune, but in doubt', lua.eval('RG.Tracker.model.noBleed == false and RG.Tracker.model.bleedDoubt == true')); check('doubt: no Ghostly Strike in the row', 'GhostlyStrike' not in lua.eval('Shown()'), lua.eval('Shown()'))
+n = names(follow(lua, 40)); check('doubt, immune: one Rupture, never Ghostly Strike', lua.eval('Game.bleeds') == 1 and 'Rupture' in n and not {'GhostlyStrike', 'Garrote'} & set(n), n)
+lua = mixed(); n = names(follow(lua, 40)); check('doubt, bleeds: Ghostly Strike and Garrote after Rupture held', 'Rupture' in n and 'GhostlyStrike' in n[n.index('Rupture'):] and 'GhostlyStrike' not in n[:n.index('Rupture')] and 'Garrote' in n, n); check('and the doubt is gone', lua.eval('RG.Tracker.model.bleedDoubt') is False)
+lua = mixed('Mob.level = 56'); check('no doubt about another sort', 'GhostlyStrike' in lua.eval('Shown()'), lua.eval('Shown()'))
+lua = mixed(); lua.execute('Sim.Fire("ENCOUNTER_START") Sim.Wait(0.3)'); check('no doubt on a boss', lua.eval('RG.Tracker.model.bleedDoubt') is False)
 # Bosses are remembered by room
 ROOM = 'Game.room = "Hall" IsInInstance = function() return true, "party" end UnitIsBossMob = function() return false end GetSubZoneText = function() return Game.room end UnitExists = (function(e) return function(x) if x:find("^boss") then return false end return e(x) end end)(UnitExists) C_InstanceEncounter = nil '
 def again(room, level=60): room.execute('Game.combat = false Game.cd = {} Mob = Enemy("elite") Mob.level = %d Target(Mob) Game.stealth = true Sim.Wait(8)' % level); return 'Premeditation' in room.eval('Shown()')
