@@ -277,6 +277,56 @@ lua = start('Combat'); lua.execute('RotationGodMinimapButton:Click() RG.Set("spe
 seen = lua.eval("""(function() local n = {} for _, f in ipairs(Sim.frames) do if f.label and f._shown and f._parent._shown and ({ ["Sinister Strike"] = 1, Venom = 1, Mutilate = 1, ["Death Mark"] = 1 })[f.label:GetText()] then n[#n + 1] = f.label:GetText() end end return table.concat(n, ",") end)()""")
 check('settings: only the picked spec shows its builds', set(seen.split(',')) == {'Sinister Strike', 'Venom'}, seen)
 
+# The Pick Lock button. PRESS does what the game's own secure button does with the attributes.
+LOCKS = """
+Game.known[1804] = "Pick Lock" Game.items[5060] = 1 Sim.did = {} Game.bags = { [0] = {}, [1] = {} } LOCKED = "Locked"
+C_Container = { GetContainerNumSlots = function(b) return Game.bags[b] and 16 or 0 end, GetContainerItemID = function(b, s) local i = Game.bags[b] and Game.bags[b][s] return i and i.id end }
+local instant = C_Item.GetItemInfoInstant
+C_Item.GetItemInfoInstant = function(id) if id > 4000 then return id, "", "", "", 136000 + id % 7, id == 5140 and 5 or 15, 0 end return instant(id) end
+C_TooltipInfo = { GetBagItem = function(b, s) local i = Game.bags[b][s] if not i then return end local l = { { leftText = "Box" } } if i.shut then l[2] = { leftText = "Locked", leftColor = { r = 1, g = .13, b = .13 } } l[3] = { leftText = "Requires Lockpicking (" .. (i.need or 1) .. ")", leftColor = i.hard and { r = 1, g = .13, b = .13 } or { r = 1, g = 1, b = 1 } } end return { lines = l } end }
+C_PlayerInteractionManager = { IsInteractingWithNpcOfType = function(k) return Game.talk == k end }
+function InCombatLockdown() return Sim.fight or false end
+function GameTooltip:SetBagItem(b, s) assert(Game.bags[b][s]) end function GameTooltip:SetText() end
+function Press(dragging)
+    local b = RotationGodPickLock if not b or not b._shown then return "hidden" end
+    b._scripts.PreClick(b) if not b._shown then return "hidden" end
+    local a = b._attr assert(a.useOnKeyDown == false)
+    if a.type == "spell" then assert(a.spell == 1804 and a["target-bag"] and a["target-slot"]) return "pick " .. a["target-bag"] .. " " .. a["target-slot"] elseif a.type == "item" then assert(not a["target-slot"]) return "use " .. a.item end return "nothing"
+end
+function Look() local b = RotationGodPickLock return b and b._shown and b.title:GetText() .. ": " .. b.say:GetText() or "" end
+function Put(b, s, id, shut, hard) Game.bags[b][s] = id and { id = id, shut = shut, hard = hard } or nil Sim.Fire("BAG_UPDATE_DELAYED") Sim.Wait(0.3) end
+"""
+def bags(more='', game='rogue', spec='Combat'): lua = H.boot(spec + '() ' + LOCKS + more, game); lua.execute('Sim.Wait(1)'); return lua
+b = bags(); check('no boxes: no button', b.eval('Look()') == '', b.eval('Look()'))
+b.execute('Put(0, 3, 4100, false)'); check('ordinary item: no button', b.eval('Look()') == '')
+b.execute('Put(1, 5, 4632, true)'); check('a locked box: button', b.eval('Look()') == 'Pick Lock: 1 box', b.eval('Look()')); check('click picks that box', b.eval('Press()') == 'pick 1 5', b.eval('Press()'))
+b.execute('Sim.Fire("UNIT_SPELLCAST_START", "player", "g", 1804)'); check('while picking: says so, clicks do nothing', b.eval('Look()') == 'Picking...: 1 box' and b.eval('Press()') == 'nothing', b.eval('Look()'))
+b.execute('Put(1, 7, 4633, true) Game.bags[1][5].shut = false Sim.Fire("UNIT_SPELLCAST_SUCCEEDED", "player", "g", 1804) Sim.Fire("UNIT_SPELLCAST_STOP", "player", "g", 1804) Sim.Wait(0.5)'); check('picked: opens that one next', b.eval('Look()') == 'Open: 2 boxes' and b.eval('Press()') == 'use 1 5', (b.eval('Look()'), b.eval('Press()')))
+b.execute('Put(1, 5)'); check('opened: on to the next', b.eval('Press()') == 'pick 1 7', b.eval('Press()'))
+b.execute('Game.bags[0][9], Game.bags[1][7] = Game.bags[1][7], nil'); check('moved in the bag right before the click: finds it', b.eval('Press()') == 'pick 0 9')
+b.execute('Game.bags[0][9] = nil Game.bags[0][8] = { id = 4100 }'); check('gone right before the click: nothing is used', b.eval('Press()') == 'hidden')
+for kind, name in ((5, 'shop'), (8, 'bank'), (17, 'mail'), (21, 'auction'), (1, 'trade'), (10, 'guild bank')):
+    for shut in ('true', 'false'):
+        b = bags('RotationGodDB = { boxes = { [4632] = true } } '); b.execute('Put(1, 5, 4632, %s)' % shut); was = b.eval('Press()'); b.execute('Game.talk = %d' % kind); check('%s: a click never uses the box (%s)' % (name, shut), was != 'hidden' and b.eval('Press()') == 'hidden', was)
+        b.execute('Sim.Fire("PLAYER_INTERACTION_MANAGER_FRAME_HIDE", %d) Game.talk = nil Sim.Wait(0.3)' % kind); check('%s closed: back (%s)' % (name, shut), b.eval('Press()') == was)
+b = bags(); b.execute('Put(1, 5, 4632, true) Sim.Fire("PLAYER_REGEN_DISABLED") Sim.fight = true Sim.Wait(1) Put(1, 6, 4633, true) RG.Layout() RG.Set("size", 60)'); check('fight: hidden, nothing touched', b.eval('Look()') == '')
+b.execute('Sim.fight = false Sim.Fire("PLAYER_REGEN_ENABLED") Sim.Wait(0.3)'); check('after it: back', b.eval('Look()') == 'Pick Lock: 2 boxes', b.eval('Look()'))
+b = bags(); b.execute('Put(1, 5, 4638, true, true)'); check('skill too low: no button', b.eval('Look()') == '')
+b.execute('Put(1, 6, 4632, true)'); check('counts only what you can pick', b.eval('Look()') == 'Pick Lock: 1 box' and b.eval('Press()') == 'pick 1 6')
+b = bags('Game.items[5060] = 0 '); b.execute('Put(1, 5, 4632, true)'); check("no Thieves' Tools: says so", b.eval('Look()') == "Pick Lock: No Thieves' Tools" and b.eval('Press()') == 'nothing', b.eval('Look()'))
+b = bags('Game.known[1804] = nil '); b.execute('Put(1, 5, 4632, true)'); check('Pick Lock not learned: no button', b.eval('Look()') == '')
+b = bags(); b.execute('Put(1, 5, 4632, true) RG.Set("locks", false)'); check('switched off: gone', b.eval('Look()') == ''); b.execute('RG.Set("locks", true)'); check('and on again', b.eval('Look()') != '')
+b = bags(); b.execute('RotationGodMinimapButton:Click()'); check('settings open: something to drag', b.eval('Look()') == 'Pick Lock: Nothing locked' and b.eval('Press()') == 'nothing', b.eval('Look()')); b.execute('RotationGodMinimapButton:Click()'); check('and gone with them', b.eval('Look()') == '')
+b = bags(); b.execute('Put(1, 5, 4632, true) local p = RotationGodPickLock p.StopMovingOrSizing = function(s) s:ClearAllPoints() s:SetPoint("TOPLEFT", UIParent, "CENTER", 100, 50) end p._scripts.OnDragStart(p) p._scripts.OnDragStop(p)'); check('letting go after a drag is no click', b.eval('Press()') == 'nothing')
+b.execute('Sim.Wait(0.4)'); check('stays where it was dragged', b.eval('Press()') == 'pick 1 5' and tuple(b.eval('RG.db.pickAt').values()) == (100, 50)); b.execute('RG.ResetPlace()'); check('reset puts it back', b.eval('RG.db.pickAt') is None)
+b = bags(); b.execute('local tip = C_TooltipInfo.GetBagItem C_TooltipInfo.GetBagItem = function(...) local d = tip(...) if d then for _, l in ipairs(d.lines) do l.leftText = Hidden(l.leftText) end end return d end Put(1, 5, 4632, true)'); check('hidden tooltips: no errors, no button', b.eval('Look()') == '')
+for grow in ('RIGHT', 'LEFT', 'UP', 'DOWN'):
+    b = bags(); b.execute('Put(1, 5, 4632, true) RG.Set("grow", "%s") RotationGodMinimapButton:Click() RotationGodMinimapButton:Click() Target(Enemy("normal")) Sim.Wait(0.5)' % grow); over = b.eval('(function() local function hit(a, c) local l, d, r, t = Rect(a) local l2, d2, r2, t2 = Rect(c) return l < r2 and l2 < r and d < t2 and d2 < t end return hit(RotationGodPickLock, RG.bar) end)()'); check('not over the icons: ' + grow, over is False)
+b = bags('Game.known[1804] = "x" ', 'hunter', 'Marks'); b.execute('Put(1, 5, 4632, true)'); check('hunter: no button', b.eval('RotationGodPickLock == nil'))
+if len(sys.argv) > 1:
+    b = bags(); b.execute('Put(1, 5, 4632, true) Put(1, 6, 4633, true) Target(Enemy("normal")) Sim.Wait(0.5)'); H.shot(b, sys.argv[1] + '/pick1.png', (480, 440, 860, 660))
+    b.execute('Game.bags[1][5].shut = false Sim.Fire("BAG_UPDATE_DELAYED") Sim.Wait(0.3)'); H.shot(b, sys.argv[1] + '/pick2.png', (480, 440, 860, 660))
+
 # Poisons: a small window of its own
 BLADES = 'Game.gear = { [16] = 60, [17] = 61 } Game.poison = { [0] = 1800, [1] = 1800 } Game.resting = false IsResting = function() return Game.resting end C_Item.GetWeaponEnchantInfo = function(slot) if Game.secret then return { { hasEnchant = Hidden(true), timeLeft = Hidden(5) } } end local left = (Game.poison[slot] or 0) - (Sim.now - 100) if left <= 0 then return {} end return { { hasEnchant = true, timeLeft = left * 1000, charges = 0 } } end '
 def pois(lua, more=''):

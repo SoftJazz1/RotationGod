@@ -1,6 +1,6 @@
--- RotationGod only shows icons. It never casts, targets or presses anything.
+-- RotationGod only shows icons. It never casts, targets or presses anything by itself. The Pick Lock button acts when you click it.
 local NAME, RG = ...
-RG.VERSION = "0.7.1"
+RG.VERSION = "0.8.0"
 RG.classes = {}
 
 RG.DEFAULTS = {
@@ -23,6 +23,7 @@ RG.DEFAULTS = {
     count = true,        -- Hunter: count enemies for Multi-Shot, Volley and Explosive Trap
     poisons = true,      -- the small window for what ran out: poisons, Flash Powder, pet, ammo
     flash = true,        -- the Flash Powder reminder pulses in capital cities
+    locks = true,        -- the Pick Lock button for boxes in your bags
     points = true,       -- combo points around the big icon
     energy = true,       -- the energy bar under the icons
     keys = true,         -- key bindings on the icons

@@ -179,6 +179,7 @@ function RG.Layout()
     end
     placeMoon()
     placeEnergy()
+    if RG.PickLock then RG.PickLock() end
     -- Clicks go through the icons, except while the settings are open.
     bar:EnableMouse(RG.SettingsShown and RG.SettingsShown() or false)
     if RG.PlaceNote then RG.PlaceNote() end
@@ -242,7 +243,7 @@ local function placeNote()
     end
 end
 function RG.PlaceNote() if note then placeNote() end end
-function RG.ResetPlace() RG.db.at, RG.db.noteAt = nil, nil place() placeNote() end
+function RG.ResetPlace() RG.db.at, RG.db.noteAt, RG.db.pickAt = nil, nil, nil place() placeNote() if RG.PickLock then RG.PickLock() end end
 
 -- Seconds left on the poison: 0 when there is none, nil when there is no weapon or the game won't say.
 local function poisonLeft(hand, now)
@@ -448,6 +449,7 @@ RG.OnStart(function()
         local mx, my = UIParent:GetCenter()
         RG.db.at = { x - mx, y - my }
         place()
+        if RG.PickLock then RG.PickLock() end
     end)
     place()
     note = CreateFrame("Frame", "RotationGodPoisons", UIParent)

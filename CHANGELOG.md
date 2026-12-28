@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.8.0
+
+- **Pick Lock button for rogues:** it shows up when a locked box in your bags can be picked with your skill. One click picks the lock, the next one opens the box. Drag it where you want it, or switch it off under Alerts.
+
+**Known limits**
+
+- Tested in a simulation so far, not in the game.
+- Picking and opening are two clicks. The game doesn't let an addon open the box by itself after the cast.
+- Boxes that need a higher Lockpicking skill are left out.
+- It's hidden in fights, and while a shop, bank, mail, auction or trade window is open, so a click can never sell or send a box.
+
 ## 0.7.1
 
 - **Flash Powder reminder in capital cities:** it was hidden there, because reminders are off while you rest. Now it shows and flashes in capital cities, and only flashes there. Elsewhere it's a still line.
