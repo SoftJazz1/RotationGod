@@ -12,9 +12,9 @@ def measure(text, name, size, width, spacing):
     f = font(name or 'Interface/AddOns/RotationGod/Media/Fonts/Inter-Regular.ttf', max(4, round((size or 12) * 8))); lines = text.split('\n')
     return max(f.getlength(l) / 8 for l in lines), len(lines) * (size or 12) * 1.21
 COSTS = {}
-def boot(setup=''):
+def boot(setup='', game='rogue'):
     lua = LuaRuntime(unpack_returned_tuples=True); g = lua.globals(); g.Measure = measure; g.MediaExists = lambda p: os.path.exists(local(p)); g.Costs = lua.table()
-    lua.execute(open(HERE + '/wow_mock.lua', encoding='utf8').read()); lua.execute(open(HERE + '/rogue_game.lua', encoding='utf8').read()); lua.execute(setup)
+    lua.execute(open(HERE + '/wow_mock.lua', encoding='utf8').read()); lua.execute(open(HERE + '/' + game + '_game.lua', encoding='utf8').read()); lua.execute(setup)
     ns = lua.eval('{}'); run = lua.eval('function(s,n,t) local f,e=loadstring(s,"@"..n) if not f then error(e) end f("RotationGod",t) end')
     for line in open(ADDON + '/RotationGod.toc', encoding='utf8'):
         line = line.strip()

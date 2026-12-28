@@ -4,7 +4,7 @@ local MEDIA = "Interface\\AddOns\\RotationGod\\Media\\"
 local BOLD, PLAIN = MEDIA .. "Fonts\\Inter-SemiBold.ttf", MEDIA .. "Fonts\\Inter-Regular.ttf"
 local C = { bg = { 0.067, 0.071, 0.094 }, surface = { 0.102, 0.114, 0.141 }, raised = { 0.141, 0.157, 0.196 }, border = { 0.188, 0.212, 0.255 }, text = { 0.945, 0.953, 0.969 },
     secondary = { 0.643, 0.675, 0.729 }, muted = { 0.443, 0.478, 0.537 }, accent = { 0.412, 0.655, 1 }, good = { 0.259, 0.788, 0.576 }, bad = { 0.937, 0.447, 0.447 }, dark = { 0.04, 0.05, 0.08 } }
-local WIDTH, PAD, ROW = 340, 16, 34
+local WIDTH, PAD, ROW = 340, 16, 31
 local window, painters = nil, {}
 
 local function tint(t, c, a) t:SetVertexColor(c[1], c[2], c[3], a or 1) end
@@ -116,7 +116,7 @@ local function talentRows(y)
         return list
     end
     local specs, rows = { { "Auto", 0 } }, {}
-    for i, tree in ipairs(RG.class.trees) do specs[#specs + 1] = { tree == "Assassination" and "Assassin" or tree, i } end
+    for i, tree in ipairs(RG.class.trees) do specs[#specs + 1] = { RG.class.short and RG.class.short[i] or tree, i } end
     row(specs, y, function(v) return RG.db.spec == v end, function(v)
         local first = RG.Talents.Builds(v)[1]
         RG.db.build = first and first.id or ""
@@ -181,7 +181,7 @@ end
 ---------------------------------------------------------------------------------- the window
 local function build()
     window = CreateFrame("Frame", "RotationGodSettings", UIParent)
-    window:SetPoint("CENTER", UIParent, "CENTER", 330, 40)
+    window:SetPoint("CENTER", UIParent, "CENTER", 330, 0)
     window:SetFrameStrata("HIGH")
     window:EnableMouse(true)
     window:SetMovable(true)
@@ -226,15 +226,22 @@ local function build()
     choice("Show", "when", { { "With a target", "target" }, { "In fights", "combat" }, { "Always", "always" } }, y) down()
     choice("Big cooldowns", "cooldowns", { { "Bosses", "boss" }, { "Always", "always" }, { "Never", "never" } }, y) down()
     if RG.className == "ROGUE" then
-        choice("Backstab", "backstab", { { "Auto", "auto" }, { "On", "on" }, { "Off", "off" } }, y) down(38)
-        switch("Open from Stealth", "Suggests Stealth before the fight.", "stealth", y) down(38)
-        switch("Vanish for a second Garrote", "With the big cooldowns, in a group only.", "vanish", y) down(38)
-        switch("Thistle Tea", "When you carry some and run dry.", "items", y) down(38)
-        switch("Poison and Flash Powder reminder", "A small window when you run out. Not while resting.", "poisons", y) down(38)
+        choice("Backstab", "backstab", { { "Auto", "auto" }, { "On", "on" }, { "Off", "off" } }, y) down(36)
+        switch("Open from Stealth", "Suggests Stealth before the fight.", "stealth", y) down(36)
+        switch("Vanish for a second Garrote", "With the big cooldowns, in a group only.", "vanish", y) down(36)
+        switch("Thistle Tea", "When you carry some and run dry.", "items", y) down(36)
+        switch("Poison and Flash Powder reminder", "A small window when you run out. Not while resting.", "poisons", y) down(36)
         switch("Combo points", nil, "points", y) down(28)
         switch("Energy bar", nil, "energy", y) down(28)
+    elseif RG.className == "HUNTER" then
+        choice("Fight", "style", { { "Auto", "auto" }, { "Ranged", "ranged" }, { "Weave", "weave" }, { "Melee", "melee" } }, y) down(36)
+        switch("Hunter's Mark", "Off when another hunter keeps it up.", "mark", y) down(36)
+        switch("Count enemies", "By nameplates. Two or more: Multi-Shot. Four: Volley.", "count", y) down(36)
+        switch("Pet and ammo reminder", "When something is missing. Not while resting.", "poisons", y) down(36)
+        switch("Mana bar", nil, "energy", y) down(28)
     end
-    switch("Key bindings on the icons", nil, "keys", y) down(RG.class and RG.class.builds and 34 or 42)
+    switch("Key bindings on the icons", nil, "keys", y) down(28)
+    switch("Say when a new version is out", nil, "updates", y) down(RG.class and RG.class.builds and 34 or 42)
     if RG.class and RG.class.builds then talentRows(y) down(80) end
     local tip = label(window, "Drag the icons to move them while this is open.", 11, C.secondary)
     tip:SetPoint("TOPLEFT", window, "TOPLEFT", PAD, y) down(24)

@@ -7,7 +7,6 @@ RG.Engine = Engine
 
 local STEP = 0.1   -- energy arrives ten times a second
 local AHEAD = 12   -- seconds looked ahead before giving up
-local GCD = 1
 
 local function copy(from)
     local to = {}
@@ -17,6 +16,7 @@ end
 function Engine.Copy(s)
     local new = copy(s)
     new.cd, new.buff, new.debuff = copy(s.cd), copy(s.buff), copy(s.debuff)
+    if s.usable then new.usable = copy(s.usable) end
     return new
 end
 
@@ -36,6 +36,10 @@ function Engine.CanCast(class, s, key)
     if not s.known[key] or Engine.Wait(s, key) > 0.001 or (s.gcd or 0) > s.t + 0.001 then return false end
     if spell.finisher and s.cp < 1 then return false end
     if spell.needs and not spell.needs(s) then return false end
+    -- Lit up by something in the fight, such as a dodge. The game says when.
+    if spell.proc and not (s.usable and s.usable[key]) then return false end
+    -- Goes with the next swing, and is already waiting for it.
+    if s.queued and s.queued[key] then return false end
     return s.energy + 0.001 >= Engine.Cost(class, s, key)
 end
 
@@ -46,13 +50,27 @@ function Engine.Pass(s, seconds)
     s.energy = math.min(s.maxEnergy, s.energy + rate * seconds)
 end
 
--- What a cast does to the fight.
-function Engine.Cast(class, s, key)
+-- Seconds the cast takes. The game's own number when it could be read.
+function Engine.CastTime(class, s, key)
+    return s.castTime and s.castTime[key] or class.spells[key].cast or 0
+end
+
+-- What a cast does to the fight. landed: the game just reported it, so its cast time has passed already.
+function Engine.Cast(class, s, key, landed)
     local spell = class.spells[key]
+    local began, takes = s.t, Engine.CastTime(class, s, key)
+    if takes > 0 and not landed then Engine.Pass(s, takes) end
     s.energy = math.max(0, s.energy - Engine.Cost(class, s, key))
     local points = s.cp
-    if spell.cooldown then s.cd[key] = s.t + (type(spell.cooldown) == "function" and spell.cooldown(s) or spell.cooldown) end
-    if not spell.offGCD then s.gcd = s.t + GCD end
+    if spell.cooldown then
+        local whole = type(spell.cooldown) == "function" and spell.cooldown(s) or spell.cooldown
+        s.cd[key] = s.t + whole
+        -- Some abilities share one cooldown.
+        if spell.group then for other, one in pairs(class.spells) do if one.group == spell.group then s.cd[other] = s.t + whole end end end
+    end
+    if not spell.offGCD and not (landed and takes > 0) then s.gcd = math.max(began + (class.gcd or 1), s.t) end
+    if spell.channel then s.gcd = s.t + spell.channel end
+    if spell.proc and s.usable then s.usable[key] = nil end
     if spell.finisher then s.cp = 0 end
     if spell.breaksStealth then s.stealth, s.combat = false, true end
     if class.AfterCast then class.AfterCast(s, spell) end
@@ -76,6 +94,13 @@ end
 -- The next `count` abilities, each with the seconds until it goes.
 function Engine.Plan(class, state, count)
     local s, plan, start = Engine.Copy(state), {}, state.t
+    -- What you're casting now comes first, and isn't shown.
+    if s.casting then
+        local key = s.casting.key
+        Engine.Pass(s, math.max(0, s.casting.ends - s.t))
+        Engine.Cast(class, s, key, true)
+        s.casting = nil
+    end
     local guard = 0
     while #plan < count and s.t - start < AHEAD and guard < 400 do
         guard = guard + 1

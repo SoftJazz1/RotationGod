@@ -1,6 +1,6 @@
 -- RotationGod only shows icons. It never casts, targets or presses anything.
 local NAME, RG = ...
-RG.VERSION = "0.5.2"
+RG.VERSION = "0.6.0"
 RG.classes = {}
 
 RG.DEFAULTS = {
@@ -18,10 +18,14 @@ RG.DEFAULTS = {
     backstab = "auto",
     spec = 0,            -- talent advice: the tree you want, 0 for the build closest to yours
     build = "",          -- and the build in it
-    poisons = true,      -- the small window for poisons and Flash Powder that ran out
+    style = "auto",      -- Hunter: "ranged", "weave", "melee", or "auto" by talents
+    mark = true,         -- Hunter's Mark
+    count = true,        -- Hunter: count enemies for Multi-Shot, Volley and Explosive Trap
+    poisons = true,      -- the small window for what ran out: poisons, Flash Powder, pet, ammo
     points = true,       -- combo points around the big icon
     energy = true,       -- the energy bar under the icons
     keys = true,         -- key bindings on the icons
+    updates = true,      -- tell guild and group your version, and hear of newer ones
     minimap = 215,       -- angle of the minimap button
 }
 
@@ -71,6 +75,7 @@ frame:SetScript("OnEvent", function()
     if RG.db.cooldowns == "elite" then RG.db.cooldowns = "boss" end
     -- Creatures that turned out to be immune to bleeds, by the game's number for them.
     if type(RG.db.noBleed) ~= "table" then RG.db.noBleed = {} end
+    if type(RG.db.noSting) ~= "table" then RG.db.noSting = {} end
     -- Bosses you have fought: map, kind, level and room.
     if type(RG.db.bosses) ~= "table" then RG.db.bosses = {} end
     -- Before 0.5.2 ordinary elites could be remembered as bosses for good. No room has three: those start over, once.

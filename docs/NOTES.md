@@ -132,3 +132,25 @@ From a 0.5.1 report (Stratholme): no elite counted as a boss in a fight, but The
 - Not judged after a reload in combat, when the signal may have been missed.
 - Rooms with more than two remembered bosses were cleared once.
 - The bosses-only rule in fights is confirmed by that report (15 elites, none a boss).
+
+## Hunter (0.6.0)
+
+Sources: WoWSims Forever 98b4a38, `ui/specs/hunter/dps/apls` (turret, turret_hawk, normal_weave, melee) and `sim/hunter`. Tested in the simulator and in the stand-in game, not yet in the real one.
+
+Damage per second in that simulator, pre-raid gear, no buffs, 3000 fights each:
+
+| Fight | Mark before the pull | Mark in the fight | No mark |
+|---|---|---|---|
+| 12 s, BM / MM / SV | 381 / 512 / 457 | 345 / 462 / 431 | 370 / 497 / 442 |
+| 60 s, BM / MM / SV | 377 / 421 / 423 | 368 / 421 / 416 | 366 / 408 / 410 |
+
+So: before the pull, and in a fight only on what lives long. Alone against ordinary creatures there is none, since the cast costs time as well.
+
+Weaving: normal_weave against the default weave is 684 / 583 at 12 s, 655 / 587 at 20 s, 455 / 478 at 60 s, 308 / 317 at 180 s. It needs far less precise steps, so that's the one used.
+
+Ours, not the simulator's:
+- Aspect of the Viper below 15% mana, back at 60%. The spell is in the game's files (10% mana every 3 s, 10% less damage). Whether players can learn it is unknown. If you don't know it, it's never shown.
+- No Aimed Shot Rank 1 and no Serpent Sting Rank 4 when mana is short.
+- The fighting style by talents: Strider Kick means melee. Lacerating Strikes, or Savage Strikes with Predator's Edge, means weaving.
+- Leveling uses the same order with what you know. The simulator only plays level 60.
+- Which creatures are immune to Serpent Sting is learned: the game says "immune", or the sting doesn't show up twice in a row.

@@ -1,4 +1,4 @@
-"""RotationGod's tests, over a stand-in rogue game. A simulation, not the game. Run: python tests/test_rotationgod.py [picture folder]"""
+"""RotationGod's tests, over a stand-in rogue and hunter game. A simulation, not the game. Run: python tests/test_rotationgod.py [picture folder]"""
 import sys, time
 import harness as H
 passed = failed = 0
@@ -353,4 +353,105 @@ if len(sys.argv) > 1:
     lua = start('Subtlety', BLADES + 'Game.poison = { [1] = 110 } Game.items[5140] = 0 '); lua.execute('Sim.Wait(1)'); H.shot(lua, out + '/poisons.png', (480, 520, 800, 700))
     lua = start('Combat', 'RotationGodDB = { spec = 3, build = "deathmark" } '); lua.execute('RotationGodMinimapButton:Click()'); H.shot(lua, out + '/settings2.png', (480, 20, 1180, 790))
     lua = start('Combat', 'Build("00530320201-3200132202012") Game.free = 13 Game.talents[14079] = 2 RotationGodDB = { spec = 2, build = "sinister" } '); lua.execute('OpenTalents()'); H.shot(lua, out + '/talents.png', (30, 40, 1250, 780))
+
+# Hunter: every build for 75 seconds on a boss. Press fails the test when the game would refuse
+def hunt(spec, setup='', kind='worldboss', dodge=True):
+    lua = H.boot('Game.group = true ' + (spec + '() ' if spec else '') + setup, 'hunter'); lua.execute('%s Target(Enemy("%s")) Sim.Wait(0.3)' % ('Game.dodge = true' if dodge else '', kind)); return lua
+def used(lua, s=75, walks='true'): return [r[1] for r in lua.eval('Follow(%d, %s)' % (s, walks)).values()]
+HUNTS = ('Beasts', 'Marks', 'Survival', 'Weave', 'Melee')
+for spec, points, style in zip(HUNTS, ('31/20/0', '7/39/5', '3/19/29', '0/20/31', '16/10/25'), ('ranged', 'ranged', 'ranged', 'weave', 'melee')):
+    lua = hunt(spec); name, text, total = lua.eval('RG.Tracker.Spec()'); check(spec + ' talents', text == points and total == 51, text); n = used(lua)
+    check(spec + ': fights the way its talents ask', lua.eval('RG.Tracker.model.style') == style)
+    check(spec + ': marks before the pull, once', n.count('HuntersMark') == 1 and n.index('HuntersMark') < n.index('SerpentSting'), n)
+    check(spec + ': Serpent Sting never doubled', 2 <= n.count('SerpentSting') + (style == 'melee') <= 6, n)
+    check(spec + ': the right aspect, once', n.count('Beast' if style == 'melee' else 'Hawk') == 1 and ('Hawk' in n) != (style == 'melee'), n)
+    check(spec + ': cooldowns on a boss', {'RapidFire', 'EluneLight'} <= set(n) and ('BestialWrath' in n) == (spec == 'Beasts'), n)
+    check(spec + ': keeps going', len(n) >= 18, len(n))
+    if spec == 'Beasts': check('two hawks for each Arcane Shot', [x for x in n if x in ('SummonHawk', 'ArcaneShot')][:6] == ['SummonHawk', 'SummonHawk', 'ArcaneShot'] * 2, n)
+    if spec == 'Marks': check('opens with Sniper Shot', next(x for x in n if x in ('SniperShot', 'AimedShot', 'ArcaneShot')) == 'SniperShot', n)
+    if style == 'ranged': check(spec + ': never walks in', not {'RaptorStrike', 'WingClip', 'ImmolationTrap'} & set(n), n)
+    if style == 'weave': check('weaves: shots and strikes', {'AimedShot', 'ArcaneShot', 'RaptorStrike', 'WingClip', 'ImmolationTrap', 'MongooseBite'} <= set(n), n)
+    if style == 'melee': check('melee: strikes, no Aimed Shot', {'RaptorStrike', 'StriderKick', 'MongooseBite', 'WingClip', 'ImmolationTrap', 'SummonHawk'} <= set(n) and 'AimedShot' not in n, n)
+    h = used(hunt(spec, 'Game.mana = 40000 Game.maxMana = 40000 Game.hide = { power=true, auras=true, cooldowns=true, guid=true } ')); m = used(hunt(spec, 'Game.mana = 40000 Game.maxMana = 40000 '))
+    # The sting's flight can't be seen then, so it may trade places with its neighbour
+    cut = min(len(h), len(m)); check(spec + ': the same with values hidden', abs(len(h) - len(m)) <= 2 and all(abs(h[:cut].count(x) - m[:cut].count(x)) <= 1 for x in set(h + m)) and h[:10] == m[:10], (h, m))
+
+# Hunter while leveling: only what is known, in reach, and never a dead end
+for level in (1, 4, 6, 8, 10, 12, 16, 18, 20, 26, 30, 40, 50, 59):
+    for near in (False, True):
+        lua = hunt('', 'Game.group = false Level(%d) Game.distance = %d Game.mana = 40000 Game.maxMana = 40000 ' % (level, 4 if near else 25), 'normal'); n = used(lua, 25, 'false'); tag = 'level %d, %s: ' % (level, 'close' if near else 'at range')
+        check(tag + 'always something to show', lua.eval('#RG.plan') > 0)
+        if near: check(tag + 'Raptor Strike', 'RaptorStrike' in n, n); check(tag + 'Mongoose Bite when allowed', ('MongooseBite' in n) == (level >= 16), n)
+        elif level >= 4: check(tag + 'Serpent Sting', 'SerpentSting' in n and ('ArcaneShot' in n) == (level >= 6) and ('AimedShot' in n) == (level >= 20) and ('MultiShot' in n) == (18 <= level < 20), n)
+        check(tag + 'no cooldowns, no mark on an ordinary creature', not {'RapidFire', 'EluneLight', 'HuntersMark', 'SniperShot'} & set(n), n)
+        if level >= 10 and not near: check(tag + 'Aspect of the Hawk', n[0] == 'Hawk' and n.count('Hawk') == 1, n)
+lua = hunt('', 'Game.group = false Level(20) ', 'elite'); check('an elite alone is worth the mark', 'HuntersMark' in used(lua, 8))
+
+# Hunter: several enemies
+lua = hunt('Marks', 'Game.adds = 2 ', 'elite'); n = used(lua, 30); check('three enemies: Multi-Shot', 'MultiShot' in n and 'Volley' not in n and 'AimedShot' not in n[6:], n)
+lua = hunt('Marks', 'Game.adds = 5 ', 'elite'); check('six: Volley', 'Volley' in used(lua, 30))
+lua = hunt('Marks', 'Game.adds = 5 RotationGodDB = { count = false } ', 'elite'); check('counting switched off', not {'Volley', 'MultiShot'} & set(used(lua, 30)))
+lua = hunt('Melee', 'Game.adds = 2 Game.distance = 4 ', 'elite'); check('melee: Explosive Trap', 'ExplosiveTrap' in used(lua, 45))
+
+# Hunter: marks and stings of others, immunity, misses
+lua = hunt('Marks'); lua.execute('Game.target.others = 14325 Sim.Wait(2.5)'); check("another hunter's mark counts", 'HuntersMark' not in lua.eval('Shown()'), lua.eval('Shown()'))
+lua = hunt('Marks', 'RotationGodDB = { mark = false } '); check('mark switched off', 'HuntersMark' not in used(lua, 15))
+for quiet in ('', 'Game.silent = true '):
+    for hid in ('', 'Game.hide = { power=true, auras=true, cooldowns=true, guid=true } '):
+        if quiet and hid: continue
+        lua = hunt('Marks', quiet + hid, 'elite'); lua.execute('Game.target.immune = true'); used(lua, 40); want = 2 if quiet else 1
+        check('immune to poison: %d try, %s%s' % (want, 'nothing said' if quiet else 'the game says so', ', hidden' if hid else ''), lua.eval('Game.stings') == want, lua.eval('Game.stings'))
+        if not quiet and not hid:
+            check('remembered', lua.eval('next(RotationGodDB.noSting) ~= nil and next(RotationGodDB.noBleed) == nil')); check('in the report', '1 creatures remembered' in lua.eval('RG.Report.Text()'))
+            lua.execute('Two = Enemy("elite") Two.guid = Game.target.guid Two.immune = true Game.stings = 0 Game.combat = false Target(Two)'); used(lua, 20); check('the next of its kind gets none', lua.eval('Game.stings') == 0)
+lua = hunt('Marks'); lua.execute('Sim.Fire("UNIT_COMBAT", "target", "IMMUNE", "", 0, 4) Sim.Wait(1)'); check("someone else's fire says nothing about poison", 'SerpentSting' in used(lua, 15))
+
+# Hunter: casting. The icons show what comes after the shot on its way
+for late in ('', 'Game.late = true '):
+    lua = hunt('Survival', late); lua.execute('Press("Hawk") Sim.Wait(1.6) Press("TrueshotAura") Sim.Wait(1.6)' if False else 'Sim.Wait(0.1)')
+    lua.execute('S = "" local w = Sim.Fire function Sim.Fire(e, ...) w(e, ...) if e == "UNIT_SPELLCAST_START" then S = Shown() end end Press("AimedShot")')
+    check('while casting: what comes next' + (' (stop first)' if late else ''), not lua.eval('S').startswith('AimedShot') and lua.eval('S') != '', lua.eval('S'))
+    check('one cast, one line in the report' + (' (stop first)' if late else ''), lua.eval('#RG.Report.casts') <= 1); check('its cooldown runs', lua.eval('RG.Engine.Wait(RG.Tracker.model, "aimedShot") > 5 and RG.Engine.Wait(RG.Tracker.model, "multiShot") > 5'))
+lua = hunt('Survival', 'Game.hide = { power=true, auras=true, cooldowns=true, guid=true } '); lua.execute('Press("AimedShot", 0.8) Sim.Wait(0.3)'); check('an interrupted cast uses nothing up', lua.eval('RG.Tracker.model.casting == nil and RG.Engine.Wait(RG.Tracker.model, "aimedShot") == 0'))
+lua = hunt('Survival', 'Game.haste = 0.5 '); lua.execute('Sim.Wait(1.2)'); check('cast time from the game', abs(lua.eval('RG.Tracker.model.castTime.aimedShot') - 1) < 0.01)
+
+# Hunter: mana
+lua = hunt('Marks', 'Game.manaRegen = 0 RotationGodDB = { cooldowns = "never" } '); lua.execute('Game.combat = true Game.mana = 0 Sim.Wait(0.5)'); check('out of mana: one icon, marked', lua.eval('#RG.plan == 1 and RG.plan[1].poor == true'))
+check('and blue', lua.eval('RG.icons[1].icon._color[3] == 1 and RG.icons[1].icon._color[1] < 0.5'))
+lua = hunt('Marks', 'Game.known[415423] = "Viper" '); n = used(lua, 120); check('low on mana: Viper, then Hawk again', 'Viper' in n and 'Hawk' in n[n.index('Viper'):] and n.count('Viper') <= 3, n)
+lua = hunt('Marks'); check('without that aspect it is never shown', 'Viper' not in used(lua, 60))
+lua = hunt('Marks', 'Game.known[415423] = "Viper" Game.hide = { power=true } '); check('hidden mana: no guess about Viper', 'Viper' not in used(lua, 60))
+lua = hunt('Marks', 'Game.buffs[14322] = 9999 '); check('Hawk already up', 'Hawk ' not in lua.eval('Shown()') + ' ')
+lua = hunt('Marks', 'Game.combat = true Game.hide = { power=true, auras=true, cooldowns=true, guid=true } '); check('after a reload in a hidden fight: no guess about the aspect', 'Hawk' not in used(lua, 10))
+check('bar shows mana, unread', lua.eval('RotationGodBar:IsShown()') and 'Mana hidden' in lua.eval('RG.Report.Text()'))
+
+# Hunter: reminders for pet and ammo
+def rows(setup, spec='Beasts'):
+    lua = hunt(spec, 'IsResting = function() return Game.rest end ' + setup); lua.execute('Sim.Wait(1)'); return lua.eval('(function() local t = {} for _, f in ipairs(Sim.frames) do if f._parent == RotationGodPoisons and f._shown and f.hand and RotationGodPoisons._shown then t[#t + 1] = f.hand:GetText() .. ": " .. f.say:GetText() end end return table.concat(t, ", ") end)()')
+for setup, want in (('', ''), ('Game.pet = false', 'Pet: Not out'), ('Game.pet = "dead"', 'Pet: Dead'), ('Game.mood = 1', 'Pet: Unhappy, feed it'), ('Game.mood = 2', 'Pet: Not happy yet'), ('Game.ammo = 120', 'Ammo: 120 left'),
+        ('Game.ammo = 0 Game.gear[0] = nil', 'Ammo: None'), ('Game.pet = false IsMounted = function() return true end', ''), ('Game.pet = false Game.rest = true', ''), ('Game.talents[415370] = 1 Game.pet = true', 'Lone Wolf: Pet is out'),
+        ('Game.talents[415370] = 1 Game.pet = false', ''), ('Game.pet = false Level(8)', ''), ('Game.gear = {}', ''), ('RotationGodDB = { poisons = false } Game.pet = false', '')):
+    got = rows(setup + ' '); check('reminder: ' + (setup or 'nothing wrong'), got == want, got)
+lua = hunt('Beasts', 'Game.pet = false '); check('no pet: no Bestial Wrath', 'BestialWrath' not in used(lua, 20))
+
+# Hunter: settings, talents, pictures
+lua = hunt('Marks'); lua.execute('RotationGodMinimapButton:Click()'); t = lua.eval('(function() local t = {} for _, f in ipairs(Sim.frames) do for _, c in ipairs(f._children) do if c._text then t[#t + 1] = c._text end end end return table.concat(t, "|") end)()')
+check('hunter settings', all(x in t for x in ("Hunter's Mark", 'Count enemies', 'Pet and ammo reminder', 'Mana bar', 'Weave', 'Marks')) and 'Backstab' not in t and 'Combo points' not in t, t)
+if len(sys.argv) > 1: H.shot(lua, sys.argv[1] + '/hunter_settings.png', (300, 0, 1280, 800))
+for spec in HUNTS:
+    lua = hunt(spec); check(spec + ': its own build is recognised, nothing to fix', lua.eval('RG.Talents.Advice().missing') == 0 and lua.eval('RG.Talents.Advice().wrong') == 0, lua.eval('RG.Talents.Say(RG.Talents.Advice())'))
+for i in range(1, 6):
+    lua = H.boot('Level(60)', 'hunter'); got = lua.eval('(function() local b, have = RG.class.builds[%d], {} for p = 1, 51 do local add = RG.Talents.Next(have, b, 1) local id = next(add) if not id then return p end have[id] = (have[id] or 0) + 1 end return "all" end)()' % i); check('leveling: build %d can be reached point by point' % i, got == 'all', got)
+if len(sys.argv) > 1:
+    lua = hunt('Beasts', 'Game.pet = false Game.ammo = 60 '); lua.execute('Follow(16) Sim.Wait(1.5)'); H.shot(lua, sys.argv[1] + '/hunter_bar.png', (440, 520, 880, 760))
+# News of a newer version
+V = 'Sent = {} Later = {} C_Timer = { After = function(s, f) Later[#Later + 1] = f end } C_ChatInfo = { RegisterAddonMessagePrefix = function() end, SendAddonMessage = function(p, t, c) Sent[#Sent + 1] = p .. t .. c end } IsInGuild = function() return true end print = function(t) Sim.prints[#Sim.prints + 1] = t end '
+def heard(more, setup=''):
+    lua = H.boot(V + setup); lua.execute(more); return lua
+lua = heard('Later[1]()'); check('tells the guild its version, nothing else', lua.eval('table.concat(Sent, " ")') == 'RotationGod' + lua.eval('RG.VERSION') + 'GUILD', lua.eval('table.concat(Sent, " ")'))
+lua = heard('for i = 1, 3 do Sim.Fire("CHAT_MSG_ADDON", "RotationGod", "1.0.0", "GUILD") end'); check('a newer one: one line', lua.eval('#Sim.prints') == 1 and '1.0.0' in lua.eval('Sim.prints[1]'))
+lua = heard('Sim.Fire("CHAT_MSG_ADDON", "RotationGod", "0.1.0", "GUILD") Later[2]()'); check('an older one gets an answer', lua.eval('#Sim.prints') == 0 and lua.eval('#Sent') == 1)
+lua = heard('Sim.Fire("CHAT_MSG_ADDON", "RotationGod", "99.0.0", "GUILD") Sim.Fire("CHAT_MSG_ADDON", "RotationGod", "|cffx", "GUILD") Sim.Fire("CHAT_MSG_ADDON", "Other", "1.0.0", "GUILD") Sim.Fire("CHAT_MSG_ADDON", Hidden("RotationGod"), Hidden("1.0.0"), Hidden("GUILD"))'); check('nonsense is ignored', lua.eval('#Sim.prints') == 0)
+lua = heard('Later[1]() Sim.Fire("CHAT_MSG_ADDON", "RotationGod", "1.0.0", "GUILD")', 'RotationGodDB = { updates = false } '); check('switched off: silent', lua.eval('#Sent + #Sim.prints') == 0)
+lua = H.boot('Level(12)', 'hunter'); check('no target: hidden', not lua.eval('RotationGodBar:IsShown()'))
 print('%d passed, %d failed' % (passed, failed)); sys.exit(failed > 0)

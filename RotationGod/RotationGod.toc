@@ -1,8 +1,8 @@
 ## Interface: 16001
 ## Title: |cff69a7ffRotationGod|r
-## Notes: Shows the best next ability and the ones after it, from simulated rotations. Rogue so far.
+## Notes: Shows the best next ability and the ones after it, from simulated rotations. Rogue and Hunter.
 ## Author: RotationGod
-## Version: 0.5.2
+## Version: 0.6.0
 ## Category: Combat
 ## IconTexture: Interface\AddOns\RotationGod\Media\logo.tga
 ## SavedVariables: RotationGodDB
@@ -12,9 +12,12 @@ Core.lua
 Engine.lua
 Classes\Rogue.lua
 Classes\RogueTalents.lua
+Classes\Hunter.lua
+Classes\HunterTalents.lua
 Tracker.lua
 Talents.lua
 Report.lua
+Update.lua
 UI\Bar.lua
 UI\Settings.lua
 UI\TalentPage.lua

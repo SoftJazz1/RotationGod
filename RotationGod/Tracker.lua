@@ -6,8 +6,8 @@ local Engine, Ask, Plain = RG.Engine, RG.Ask, RG.Plain
 local Tracker = {}
 RG.Tracker = Tracker
 
-local ENERGY, POINTS = 3, 4  -- Enum.PowerType
-local model = { t = 0, energy = 100, maxEnergy = 100, regen = 10, cp = 0, gcd = 0, cd = {}, buff = {}, debuff = {}, talent = {}, known = {}, rank = {}, cost = {}, spell = {} }
+local POINTS = 4                                    -- Enum.PowerType
+local model = { t = 0, energy = 100, maxEnergy = 100, regen = 10, cp = 0, gcd = 0, cd = {}, buff = {}, debuff = {}, talent = {}, known = {}, rank = {}, cost = {}, spell = {}, usable = {}, queued = {}, castTime = {}, enemies = 1, nearby = 1 }
 local memory, current = {}, nil       -- what we put on each enemy
 local plates, plateCount = setmetatable({}, { __mode = "k" }), 0
 local byID, pending, owner, points, fought = {}, nil, nil, 0, nil
@@ -66,7 +66,7 @@ end
 local function readCost(id)
     local costs = Ask("C_Spell.GetSpellPowerCost", id)
     for _, row in ipairs(costs or {}) do
-        if Plain(row.type) == ENERGY and Plain(row.cost) then return row.cost end
+        if Plain(row.type) == RG.class.energy and Plain(row.cost) then return row.cost end
     end
 end
 
@@ -155,10 +155,18 @@ end
 local function readPower(now)
     if now > model.t then Engine.Pass(model, now - model.t) end
     model.t = now
-    local most = Ask("UnitPowerMax", "player", ENERGY)
+    local kind = RG.class.energy
+    local most = Ask("UnitPowerMax", "player", kind)
     if most and most > 0 then model.maxEnergy = most end
-    local energy = Ask("UnitPower", "player", ENERGY)
-    note("energy", energy ~= nil)
+    local energy = Ask("UnitPower", "player", kind)
+    note(kind == 0 and "mana" or "energy", energy ~= nil)
+    if kind == 0 then
+        -- Mana comes back at a rate the game tells. While it's hidden, the last one stands.
+        model.regen = select(2, Ask("GetManaRegen")) or model.regen
+        if not Tracker.manaSeen and not energy then model.energy = model.maxEnergy end
+        Tracker.manaSeen = Tracker.manaSeen or energy ~= nil
+        model.powerRead = energy ~= nil
+    end
     Tracker.guessedEnergy = model.energy
     if energy then
         if not stale(now, "energy", energy) then model.energy = energy end
@@ -168,7 +176,7 @@ local function readPower(now)
         -- Which abilities light up as affordable still brackets the energy.
         for key, id in pairs(model.spell) do
             local spell = RG.class.spells[key]
-            if spell.cost and not spell.finisher then
+            if (spell.cost or kind == 0) and not spell.finisher then
                 local usable, short = Ask("C_Spell.IsSpellUsable", id)
                 local cost = readCost(id) or model.cost[key]
                 note("affordable check", usable ~= nil)
@@ -177,6 +185,7 @@ local function readPower(now)
             end
         end
     end
+    if not RG.class.points then return end
     local cp = Ask("GetComboPoints", "player", "target")
     if cp == nil then cp = Ask("UnitPower", "player", POINTS) end
     note("combo points", cp ~= nil)
@@ -190,6 +199,11 @@ local function readCosts()
         local cost = readCost(id)
         -- Short discounts come and go. The full price is the highest one seen.
         if cost and cost > (model.cost[key] or 0) then model.cost[key] = cost end
+        if RG.class.spells[key].cast then
+            local info = Ask("C_Spell.GetSpellInfo", id)
+            local ms = type(info) == "table" and Plain(info.castTime)
+            if ms and ms > 0 then model.castTime[key] = ms / 1000 end
+        end
     end
 end
 
@@ -248,17 +262,16 @@ local function auraHidden(id)
 end
 
 local FAR = 3600
-local BUFFS = { sliceAndDice = true, coldBlood = true, bladeFlurry = true, adrenalineRush = true, eluneLight = true, bloodFury = true, eureka = true }
-local DEBUFFS = { garrote = true, rupture = true, hemorrhage = true, deathMark = true }
 
 local function readBuffs()
     local ids = {}
-    for key in pairs(BUFFS) do ids[key] = model.spell[key] end
+    for key in pairs(RG.class.buffs) do ids[key] = model.spell[key] end
     for key, id in pairs(RG.class.buffIDs) do ids[key] = id end
     for key, id in pairs(ids) do
         local hidden = auraHidden(id)
         note("your buffs", not hidden)
         if not hidden then
+            model.buffsRead = true
             local aura = Ask("C_UnitAuras.GetPlayerAuraBySpellID", id)
             local ends = type(aura) == "table" and Plain(aura.expirationTime)
             if ends then model.buff[key] = ends > 0 and ends or model.t + FAR
@@ -267,7 +280,9 @@ local function readBuffs()
     end
 end
 
+local settled, landedDot
 local function readDebuffs()
+    local DEBUFFS = RG.class.debuffs
     if not current then model.debuff = {} return end
     model.debuff = current.debuff
     local allHidden = C_Secrets and Ask("C_Secrets.ShouldAurasBeSecret")
@@ -283,27 +298,40 @@ local function readDebuffs()
         if not id or not ends then return end
         if byID[id] and DEBUFFS[byID[id]] then up[byID[id]] = ends end
     end
-    for key in pairs(DEBUFFS) do
-        if up[key] or model.t - last.t > 0.4 then current.debuff[key] = up[key] end
+    -- One of its kind an enemy: somebody else's counts too.
+    for key in pairs(RG.class.shared or {}) do
+        for i = 1, up[key] and 0 or 40 do
+            local aura = Ask("C_UnitAuras.GetAuraDataByIndex", "target", i, "HARMFUL")
+            if type(aura) ~= "table" then break end
+            local id = Plain(aura.spellId)
+            if id and byID[id] == key then up[key] = Plain(aura.expirationTime) or model.t + 5 break end
+        end
     end
+    for key in pairs(DEBUFFS) do
+        if up[key] or settled(key) then current.debuff[key] = up[key] end
+    end
+    if RG.class.settle then landedDot(up) end
 end
 
 -- Bleeds. Every mechanical is immune to them. Others say so when a bleed hits them, and are remembered.
+-- For a hunter the same goes for Serpent Sting.
 local MECHANICAL = 9
-local BLEEDS = { garrote = true, rupture = true }
+local function bleeds() return RG.class.bleeds end
+local function memo() return RG.db[RG.class.immuneKey] end
 Tracker.words = {}                                  -- what the game said right after each bleed, for the report
 local bleed, shrug                                  -- your latest bleed, and the latest "immune" without one
 local isBoss, likelyBoss
 -- For enemies the game won't name: how many of a sort were immune and how many bled, by level, and which came last (n). Kept for the day.
 local function sorts()
     local today = date("%Y-%m-%d")
-    if type(RG.db.sorts) ~= "table" or RG.db.sorts.day ~= today or not RG.db.sorts.n then RG.db.sorts = { day = today, n = 0, seen = {} } end
-    return RG.db.sorts.seen, RG.db.sorts
+    local at = RG.class.sortsKey
+    if type(RG.db[at]) ~= "table" or RG.db[at].day ~= today or not RG.db[at].n then RG.db[at] = { day = today, n = 0, seen = {} } end
+    return RG.db[at].seen, RG.db[at]
 end
 local function noBleed(now)
     local e = current
     if not e then return false end
-    if e.type == MECHANICAL or e.id and RG.db.noBleed[e.id] or (e.immune or 0) > now then return true end
+    if RG.class.mechanical and e.type == MECHANICAL or e.id and memo()[e.id] or (e.immune or 0) > now then return true end
     -- The last one of the same sort was immune: not worth trying the next. A kind of creature spans a few levels.
     -- Your own bleed that works turns them back on. A boss is always worth one try.
     local seen = not e.id and e.sort and sorts()[e.sort]
@@ -331,7 +359,7 @@ local AVOIDED = { MISS = true, DODGE = true, PARRY = true, BLOCK = true, EVADE =
 local function immune(now)
     -- It may only be shielded for a moment, so it's remembered once something else does hurt it.
     current.immune, current.unsure = now + 15, now + 6
-    current.debuff.garrote, current.debuff.rupture = nil, nil
+    for key in pairs(bleeds()) do current.debuff[key] = nil end
     bleed, shrug = nil, nil
     Tracker.immunes = (Tracker.immunes or 0) + 1
 end
@@ -339,7 +367,7 @@ local function sure(e, now)
     if now <= e.unsure then
         e.immune = math.huge
         count(e, "immune")
-        if e.id then RG.db.noBleed[e.id] = true end
+        if e.id then memo()[e.id] = true end
     end
     e.unsure = nil
 end
@@ -358,15 +386,38 @@ local function onHit(what, school)
     local now = GetTime()
     if not current then return end
     heard = true
-    local row = bleed and bleed.enemy == current and now - bleed.t < 0.8 and bleed.row
+    local window = RG.class.window or 0.8           -- a shot has to fly there first
+    local row = bleed and bleed.enemy == current and now - bleed.t < window and bleed.row
     if row and #row < 6 then row[#row + 1] = ("%s %s after %.2fs"):format(what, tostring(school), now - bleed.t) end
-    if AVOIDED[what] and bleed and now - bleed.t < 0.8 then bleed.avoided = true end
+    if AVOIDED[what] and bleed and now - bleed.t < window then bleed.avoided = true end
     -- No school at all is taken for a strike. Someone else's fire isn't.
-    if school and school ~= 1 and school ~= 0 then return end
+    -- Whatever hurts it for real shows it isn't shielded. For poison that counts from any school.
+    local mine = not school or school == 0 or school == (RG.class.school or 1)
+    if not mine and not (RG.class.school and what == "WOUND") then return end
     if what == "IMMUNE" then
-        if bleed and bleed.enemy == current and now - bleed.t < 0.8 then immune(now) else shrug = { t = now, enemy = current } end
+        if bleed and bleed.enemy == current and now - bleed.t < window then immune(now) else shrug = { t = now, enemy = current } end
     elseif what == "WOUND" and current.unsure then
         sure(current, now)
+    end
+end
+
+-- When the game may show what a cast did. A shot takes a while to get there.
+function settled(key)
+    if RG.class.settle then return model.t - (last.at[key] or -10) > RG.class.settle end
+    return model.t - last.t > 0.4
+end
+-- A sting that never showed up on the enemy, twice in a row: this one is immune, or as good as.
+function landedDot(up)
+    local e = current
+    if not e.tried or model.t - e.tried <= RG.class.settle then return end
+    e.tried = nil
+    for key in pairs(bleeds()) do
+        if up[key] then e.failed = 0 count(e, "bled")
+        else
+            e.failed = (e.failed or 0) + 1
+            Tracker.misses = (Tracker.misses or 0) + 1
+            if e.failed >= 2 and (e.immune or 0) < model.t then e.immune = math.huge count(e, "immune") end
+        end
     end
 end
 
@@ -385,9 +436,9 @@ local function checkMiss(now)
         Tracker.misses = (Tracker.misses or 0) + 1
     end
     -- A strike of yours that gave its points hurt it too.
-    if p.builder and p.before < 5 and not missed and not BLEEDS[p.key] and p.enemy.unsure then sure(p.enemy, now) end
+    if p.builder and p.before < 5 and not missed and not bleeds()[p.key] and p.enemy.unsure then sure(p.enemy, now) end
     -- In case the game never says "immune": bleeds in a row that did nothing. Two are enough when nothing was said about a dodge.
-    if BLEEDS[p.key] then
+    if bleeds()[p.key] then
         local avoided = bleed and bleed.enemy == p.enemy and bleed.avoided
         if not missed then p.enemy.failed = 0 if (p.enemy.immune or 0) < now then count(p.enemy, "bled") end
         elseif not avoided then
@@ -505,6 +556,48 @@ local function settle(now)
     for here, at in pairs(doubts) do if now >= at then RG.db.bosses[here], doubts[here] = false, nil end end
 end
 
+---------------------------------------------------------------------------------- around you
+local looked, tracked, trackAt = -1, nil, -10
+local function readPlace(now)
+    local class = RG.class
+    -- Asked of an ability with that reach. Not hidden, not even in dungeons.
+    local touch = model.spell[class.touch[1]] or model.spell[class.touch[2]]
+    model.near = touch and Ask("C_Spell.IsSpellInRange", touch, "target") == true or false
+    model.pet = Ask("UnitExists", "pet") and not Ask("UnitIsDeadOrGhost", "pet") or false
+    for key, id in pairs(model.spell) do
+        local spell = class.spells[key]
+        if spell.proc then model.usable[key] = Ask("C_Spell.IsSpellUsable", id) or nil end
+        if spell.nextSwing then model.queued[key] = Ask("C_Spell.IsCurrentSpell", id) or nil end
+    end
+    if model.casting and now > model.casting.ends + 0.5 then model.casting = nil end
+    if now - looked < 0.3 then return end
+    looked = now
+    -- Enemies in the fight, by their nameplates: in reach of a shot, and close to you.
+    local all, close, reach = 0, 0, nil
+    for _, key in ipairs(class.reach) do reach = reach or model.spell[key] end
+    if RG.db.count then
+        for i = 1, 40 do
+            local unit = "nameplate" .. i
+            if Ask("UnitExists", unit) and Ask("UnitCanAttack", "player", unit) and Ask("UnitAffectingCombat", unit) and not Ask("UnitIsDeadOrGhost", unit) then
+                local touching = touch and Ask("C_Spell.IsSpellInRange", touch, unit) == true
+                if touching then close = close + 1 end
+                if touching or reach and Ask("C_Spell.IsSpellInRange", reach, unit) then all = all + 1 end
+            end
+        end
+    end
+    model.enemies, model.nearby = math.max(1, all), math.max(1, close)
+    -- Improved Tracking: more damage to the kind of creature you track.
+    if now - trackAt < 1 or not class.tracks then return end
+    trackAt, tracked = now, nil
+    local any = false
+    for i = 1, Ask("C_Minimap.GetNumTrackingTypes") or 0 do
+        local info = Ask("C_Minimap.GetTrackingInfo", i)
+        if type(info) == "table" and Plain(info.active) and Plain(info.spellID) then any, tracked = true, byID[info.spellID] or tracked end
+    end
+    -- Something is tracked for sure: then that is it, or nothing we know. Otherwise your last cast stands.
+    if any then model.tracked = tracked end
+end
+
 function Tracker.Read()
     local class, now = RG.class, GetTime()
     model.combat = Ask("UnitAffectingCombat", "player") or false
@@ -512,6 +605,8 @@ function Tracker.Read()
     model.fought = fought
     model.stealth = Ask("IsStealthed") or false
     pickTarget(now)
+    model.wantTrack = class.tracks and current and class.tracks[current.type or 0] or nil
+    if class.touch then readPlace(now) end
     readPower(now)
     checkMiss(now)
     if now - (Tracker.priced or 0) >= 1 then Tracker.priced = now readCosts() end
@@ -521,39 +616,60 @@ function Tracker.Read()
     watchFight(now)
     settle(now)
     local want = RG.db.cooldowns
-    model.big = want == "always" or want == "boss" and isBoss()
+    model.boss = isBoss()
+    model.big = want == "always" or want == "boss" and model.boss
     model.maybeBoss = want == "boss" and likelyBoss()
     model.noBleed = noBleed(now)
     model.openStealth = RG.db.stealth
+    model.group = Ask("IsInGroup") or false
+    local kind = Ask("UnitClassification", "target")
+    model.elite = kind == "elite" or kind == "rareelite" or kind == "worldboss"
     -- Vanish takes a Flash Powder.
     model.useVanish = RG.db.vanish and Ask("C_Item.GetItemCount", 5140) ~= 0 and (Ask("IsInGroup") or false)
-    class.Prepare(model, RG.db.backstab)
+    class.Prepare(model, class.choice and RG.db[class.choice])
     for key, enemy in pairs(memory) do if now - (enemy.seen or now) > 60 then memory[key] = nil end end
     return model
 end
 
 ---------------------------------------------------------------------------------- your own casts
+local started                                       -- the cast you began last
 local function onCast(id)
     local key = Plain(id) and byID[id]
     note("your casts", RG.Readable(id))
     if not key then return end
     local class, now = RG.class, GetTime()
     local spell = class.spells[key]
-    if RG.Report then RG.Report.Cast(key) end
+    -- With a cast time it was noted when the cast began.
+    if RG.Report and started ~= key then RG.Report.Cast(key) end
+    started, model.casting = nil, nil
     if Tracker.changed then pickTarget(now) end
     if now > model.t then Engine.Pass(model, now - model.t) model.t = now end
     model.cp = owner == current and points or 0
     if current then model.debuff = current.debuff end
-    if current and spell.cost then doubt() end
-    pending = current and spell.cost and { key = key, t = now, enemy = current, before = model.cp, finisher = spell.finisher, builder = spell.points and not spell.finisher and key ~= "shank",
+    if current and (spell.cost or spell.shot or spell.melee) then doubt() end
+    pending = class.points and current and spell.cost and { key = key, t = now, enemy = current, before = model.cp, finisher = spell.finisher, builder = spell.points and not spell.finisher and key ~= "shank",
         debuff = {}, slice = model.buff.sliceAndDice, ghostly = model.buff.ghostly } or nil
     if pending then for k, v in pairs(current.debuff) do pending.debuff[k] = v end end
     last.t, last.energy, last.points, last.at[key] = now, Tracker.energyRead, Tracker.pointsRead, now
-    Engine.Cast(class, model, key)
+    Engine.Cast(class, model, key, true)
     points, owner = model.cp, current
-    if BLEEDS[key] and current then onBleed(now) end
+    if bleeds()[key] and current then onBleed(now) current.tried = now end
     -- Relentless Strikes is certain at five points with all its ranks.
     if spell.finisher and pending and pending.before >= 5 and (model.talent.relentlessStrikes or 0) >= 5 then model.energy = math.min(model.maxEnergy, model.energy + 25) end
+end
+
+-- Your cast bar, for classes with cast times.
+local function onStart(cast, id)
+    local key = Plain(id) and byID[id]
+    if not key or not RG.class.spells[key].cast then return end
+    if RG.Report then RG.Report.Cast(key) end
+    started = key
+    local now = GetTime()
+    model.casting = { key = key, ends = now + Engine.CastTime(RG.class, model, key), id = Plain(cast) }
+    model.gcd = now + (RG.class.gcd or 1)
+end
+local function onStop(cast)
+    if model.casting and (Plain(cast) == nil or model.casting.id == nil or model.casting.id == cast) then model.casting = nil end
 end
 
 local events = CreateFrame("Frame")
@@ -562,6 +678,12 @@ events:SetScript("OnEvent", function(_, event, unit, what, spell, _, school)
     if event == "UNIT_SPELLCAST_SUCCEEDED" then
         onCast(spell)
         if RG.Update then RG.Update(true) end
+    elseif event == "UNIT_SPELLCAST_START" then
+        onStart(what, spell)
+        if RG.Update then RG.Update(true) end
+    elseif event == "UNIT_SPELLCAST_STOP" or event == "UNIT_SPELLCAST_INTERRUPTED" then onStop(what)
+    elseif event == "CURRENT_SPELL_CAST_CHANGED" then if RG.Update then RG.Update(true) end
+    elseif event == "UNIT_SPELLCAST_CHANNEL_STOP" then model.gcd = math.min(model.gcd, GetTime())
     elseif event == "UNIT_COMBAT" then
         if RG.Readable(what) then onHit(what, RG.Plain(school)) end
     elseif event == "PLAYER_TARGET_CHANGED" then
@@ -586,6 +708,10 @@ RG.OnStart(function()
         pcall(events.RegisterEvent, events, event)
     end
     events:RegisterUnitEvent("UNIT_SPELLCAST_SUCCEEDED", "player")
+    if RG.class.casts then
+        for _, event in ipairs({ "UNIT_SPELLCAST_START", "UNIT_SPELLCAST_STOP", "UNIT_SPELLCAST_INTERRUPTED", "UNIT_SPELLCAST_CHANNEL_STOP" }) do pcall(events.RegisterUnitEvent, events, event, "player") end
+        pcall(events.RegisterEvent, events, "CURRENT_SPELL_CAST_CHANGED") -- an ability waiting for your next swing
+    end
     pcall(events.RegisterUnitEvent, events, "UNIT_COMBAT", "target")
     Tracker.changed = true
     Tracker.Learn()

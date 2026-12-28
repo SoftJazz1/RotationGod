@@ -182,7 +182,7 @@ local function hide(v, hidden) if hidden then return setmetatable({}, box) end r
 -- A plain rogue game: energy, combo points, cooldowns and effects, kept apart from the addon's own rules.
 Game = { energy = 100, max = 100, cp = 0, buffs = {}, target = nil, cd = {}, held = {}, known = {}, talents = {}, second = {}, trees = {}, free = 0, gcd = 0, combat = false, stealth = false, items = {}, group = false,
     hide = { power = false, points = false, auras = false, cooldowns = false, guid = false }, enemies = {}, gear = {}, keys = {}, bars = {}, plates = true, class = { "Rogue", "ROGUE", 4 }, usable = true }
-local function fight(k) return Game.hide[k] and (Game.combat or Game.dungeon and k == "guid") end
+local function fight(k) return Game.hide[k] and (Game.combat or Game.dungeon and k == "guid") or false end
 function GetTime() return Sim.now end
 function UnitClass() return unpack(Game.class) end
 function GetBuildInfo() return "1.60.1", "71619", "Dec 2026", 16001 end

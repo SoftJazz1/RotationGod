@@ -95,9 +95,14 @@ local function buildEnergy()
     power.fill:SetPoint("TOPLEFT", power, "TOPLEFT", 1, -1)
     power.fill:SetPoint("BOTTOMRIGHT", power, "BOTTOMRIGHT", -1, 1)
     power.fill:SetStatusBarTexture(WHITE)
-    power.fill:SetStatusBarColor(0.93, 0.80, 0.33, 1)
+    -- Mana is blue.
+    local r, g, b = 0.93, 0.80, 0.33
+    local mana = RG.class and RG.class.energy == 0
+    if mana then r, g, b = 0.31, 0.55, 0.94 end
+    power.fill:SetStatusBarColor(r, g, b, 1)
     power.text = power.fill:CreateFontString(nil, "OVERLAY")
-    power.text:SetTextColor(0.93, 0.80, 0.33, 1)
+    if mana then r, g, b = 0.55, 0.74, 1 end
+    power.text:SetTextColor(r, g, b, 1)
     -- Where the big icon's ability has enough. Sticks out a little and has a dark rim, to show on the fill and beside it.
     power.rim = power.fill:CreateTexture(nil, "OVERLAY", nil, 1)
     power.rim:SetTexture(WHITE)
@@ -121,7 +126,8 @@ end
 local function drawMark(step)
     if not power then return end
     local cost, most = step and step.cost or 0, RG.Tracker.model.maxEnergy
-    local on = cost > 0 and cost <= most
+    -- With mana you wait for the cooldown, not for the bar.
+    local on = cost > 0 and cost <= most and RG.class.energy ~= 0
     power.mark:SetShown(on)
     power.rim:SetShown(on)
     if not on then return end
@@ -135,7 +141,7 @@ local function placeEnergy()
     local inset = moonOn() and db.grow ~= "DOWN" and math.floor(db.size * 0.15 + 4) or 0
     local wide = (db.grow == "RIGHT" or db.grow == "LEFT") and bar:GetWidth() or 0
     -- The number stands beside the bar, on the far end from the big icon.
-    local number = 26
+    local number = RG.class and RG.class.energy == 0 and 38 or 26
     power:SetSize(math.max(wide, db.size * 1.9) - inset - number, tall)
     power.mark:SetSize(2, tall + 4)
     power.rim:SetSize(4, tall + 6)
@@ -211,7 +217,9 @@ local function picture(key)
 end
 
 ---------------------------------------------------------------------------------- poisons
--- A small window of its own: a row for each weapon without a poison or with one about to run out, and one for Flash Powder.
+-- A small window of its own. Rogue: a row for each weapon without a poison or with one about to run out, and one for Flash Powder.
+-- Hunter: the pet and the ammo.
+local BOW = { [2] = true, [3] = true, [18] = true }   -- bows, guns, crossbows
 local HANDS = { { slot = 0, gear = 16, name = "Main hand" }, { slot = 1, gear = 17, name = "Off hand" } }
 local LOW = 180                                     -- seconds
 local WEAPON, FISHING = 2, 20
@@ -289,7 +297,28 @@ local function updateNote(now, force)
         rows[used].say:SetTextColor(r, g, b, 1)
         rows[used].mark:SetVertexColor(r, g, b, 1)
     end
-    if RG.class.poisons and RG.db.poisons and RG.db.shown and (moving or not Ask("IsResting") and not Ask("UnitIsDeadOrGhost", "player")) and (Ask("UnitLevel", "player") or 0) >= 20 then
+    local red, amber = { 0.937, 0.447, 0.447 }, { 0.949, 0.722, 0.353 }
+    local look = RG.class.reminders and RG.db.poisons and RG.db.shown and (moving or not Ask("IsResting") and not Ask("UnitIsDeadOrGhost", "player"))
+    if look and RG.class.reminders == "hunter" then
+        local lone = (RG.Tracker.model.talent.loneWolf or 0) > 0
+        local riding = Ask("IsMounted") or Ask("UnitOnTaxi", "player")
+        if Ask("UnitExists", "pet") then
+            local mood = Ask("C_PetInfo.GetPetHappiness")
+            if Ask("UnitIsDeadOrGhost", "pet") then if not lone then put("Pet", "Dead", unpack(red)) end
+            elseif lone then put("Lone Wolf", "Pet is out", unpack(amber))
+            elseif mood == 1 then put("Pet", "Unhappy, feed it", unpack(red))
+            elseif mood == 2 then put("Pet", "Not happy yet", unpack(amber)) end
+        elseif not lone and not riding and (Ask("C_SpellBook.IsSpellKnown", 883) or Ask("IsPlayerSpell", 883)) then put("Pet", "Not out", unpack(amber)) end
+        -- Ammo sits in slot 0. Without any, the count can't be trusted, the empty slot can.
+        local weapon, kind, sub = Ask("GetInventoryItemID", "player", 18), nil, nil
+        if weapon and C_Item and C_Item.GetItemInfoInstant then kind, sub = select(6, C_Item.GetItemInfoInstant(weapon)) end
+        if kind == WEAPON and BOW[sub] and Ask("UnitUsesAmmo", "player") ~= false and Ask("C_PaperDollInfo.AmmoNeeded") ~= false then
+            local left = Ask("GetInventoryItemCount", "player", 0)
+            if not Ask("GetInventoryItemID", "player", 0) then put("Ammo", "None", unpack(red))
+            elseif left and left < 200 then put("Ammo", left .. " left", unpack(left < 50 and red or amber)) end
+        end
+        if used == 0 and moving then put("Reminders", "All good", 0.259, 0.788, 0.576) end
+    elseif look and (Ask("UnitLevel", "player") or 0) >= 20 then
         for _, hand in ipairs(HANDS) do
             local left = poisonLeft(hand, now)
             if left and left <= 0 then put(hand.name, "No poison", 0.937, 0.447, 0.447)
@@ -329,10 +358,11 @@ local function draw(plan)
             f.key:SetText(RG.db.keys and keyFor(step.key) or "")
             -- The big icon says how long until it can go, but not for the last moment of a global cooldown.
             -- An ability's own cooldown counts down to the end, on every icon.
-            local short = step.ready > 0.05 or i == 1 and step.wait > 1.05
+            local short = step.ready > 0.05 or i == 1 and step.wait > (RG.class.gcd or 1) + 0.05
             f.wait:SetText(not short and "" or i == 1 and ("%.1f"):format(math.max(step.wait, step.ready)) or ("%d"):format(math.ceil(step.ready)))
             local far = i == 1 and Ask("C_Spell.IsSpellInRange", RG.Tracker.model.spell[step.key] or 0, "target") == false
             if far then f.icon:SetVertexColor(1, 0.45, 0.45, 1)
+            elseif step.poor then f.icon:SetVertexColor(0.45, 0.5, 1, 1)
             elseif short then f.icon:SetVertexColor(0.55, 0.55, 0.6, 1)
             else f.icon:SetVertexColor(1, 1, 1, i == 1 and 1 or 0.9) end
         end
@@ -349,6 +379,14 @@ function RG.Update(now)
     local state = RG.Tracker.Read()
     if not wanted() then bar:Hide() RG.plan = nil return end
     RG.plan = RG.Engine.Plan(RG.class, state, RG.db.upcoming + 1)
+    -- Out of mana: what you'd use if you had any, in blue as on the action bars.
+    if #RG.plan == 0 and RG.class.energy == 0 then
+        local had = state.energy
+        state.energy = state.maxEnergy
+        RG.plan = RG.Engine.Plan(RG.class, state, 1)
+        state.energy = had
+        for _, step in ipairs(RG.plan) do step.poor = true end
+    end
     draw(RG.plan)
     drawMark(RG.plan[1])
     drawMoon(state.cp or 0)

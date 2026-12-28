@@ -12,7 +12,8 @@ function Report.Cast(key)
     if first.key == key then Report.hits = Report.hits + 1 end
     local m = RG.Tracker.model
     local blizzard = RG.Ask("C_AssistedCombat.GetNextCastSpell", false)
-    table.insert(Report.casts, ("%s cast %s, suggested %s (%de %dcp%s)%s"):format(date and date("%H:%M:%S") or "", key, first.key, m.energy, m.cp,
+    table.insert(Report.casts, ("%s cast %s, suggested %s (%s%s)%s"):format(date and date("%H:%M:%S") or "", key, first.key,
+        RG.class.points and ("%de %dcp"):format(m.energy, m.cp) or ("%d mana, %s, %d near of %d"):format(m.energy, m.near and "close" or "at range", m.nearby, m.enemies),
         first.wait > 0.05 and (", in %.1fs"):format(first.wait) or "", blizzard and (", game's own help: %s"):format(tostring(RG.Ask("C_Spell.GetSpellName", blizzard) or blizzard)) or ""))
     if #Report.casts > 60 then table.remove(Report.casts, 1) end
 end
@@ -26,7 +27,8 @@ function Report.Text()
     if not RG.class then add("No rotation for %s yet.", tostring(RG.className)) return table.concat(out, "\n") end
     local spec, points = T.Spec()
     add("%s, level %d, %s %s%s", RG.class.name, UnitLevel("player"), spec or "no spec", points, T.talentsRead and "" or " (talent list not readable)")
-    add("Settings: cooldowns %s, stealth %s, vanish %s, backstab %s", RG.db.cooldowns, tostring(RG.db.stealth), tostring(RG.db.vanish), RG.db.backstab)
+    if RG.class.points then add("Settings: cooldowns %s, stealth %s, vanish %s, backstab %s", RG.db.cooldowns, tostring(RG.db.stealth), tostring(RG.db.vanish), RG.db.backstab)
+    else add("Settings: cooldowns %s, fight %s (now %s), mark %s, count enemies %s. Pet %s, tracking %s", RG.db.cooldowns, RG.db.style, tostring(T.model.style), tostring(RG.db.mark), tostring(RG.db.count), T.model.pet and "out" or "none", tostring(T.model.tracked or "unknown")) end
     add("")
     add("Known:")
     local keys = {}
@@ -39,7 +41,8 @@ function Report.Text()
             add("  %s %d, cost %s, cooldown %s, effect %s", key, id, tostring(T.model.cost[key] or "-"), LEVELS[cd] or tostring(cd), LEVELS[aura] or tostring(aura))
         end
     end
-    add("Energy %s, combo points %s", tostring(LEVELS[RG.Ask("C_Secrets.GetPowerTypeSecrecy", 3)]), tostring(LEVELS[RG.Ask("C_Secrets.GetPowerTypeSecrecy", 4)]))
+    if RG.class.points then add("Energy %s, combo points %s", tostring(LEVELS[RG.Ask("C_Secrets.GetPowerTypeSecrecy", 3)]), tostring(LEVELS[RG.Ask("C_Secrets.GetPowerTypeSecrecy", 4)]))
+    else add("Mana %s", tostring(LEVELS[RG.Ask("C_Secrets.GetPowerTypeSecrecy", RG.class.energy)])) end
     add("")
     add("In fights, readable / hidden:")
     local rows = {}
@@ -51,12 +54,13 @@ function Report.Text()
     for by, n in pairs(T.bosses) do bosses[#bosses + 1] = by .. " " .. n end
     table.sort(bosses)
     local immune = 0
-    for _ in pairs(RG.db.noBleed) do immune = immune + 1 end
-    add("Immune to bleeds: noticed %d times, %d creatures remembered", T.immunes or 0, immune)
-    for sort, levels in pairs(RG.db.sorts and RG.db.sorts.seen or {}) do
+    for _ in pairs(RG.db[RG.class.immuneKey]) do immune = immune + 1 end
+    add((RG.class.points and "Immune to bleeds" or "Immune to Serpent Sting") .. ": noticed %d times, %d creatures remembered", T.immunes or 0, immune)
+    local sorts = RG.db[RG.class.sortsKey]
+    for sort, levels in pairs(sorts and sorts.seen or {}) do
         for level, s in pairs(levels) do add("  sort %s level %s: immune %d, bled %d, last %s", sort, tostring(level), s.immune, s.bled, tostring(s.last)) end
     end
-    for _, row in ipairs(T.words) do add("  bleed on %s creature: %s", row.id and "a known" or "a hidden", #row > 0 and table.concat(row, ", ") or "nothing said") end
+    for _, row in ipairs(T.words) do add((RG.class.points and "  bleed" or "  sting") .. " on %s creature: %s", row.id and "a known" or "a hidden", #row > 0 and table.concat(row, ", ") or "nothing said") end
     for key, seconds in pairs(T.longer or {}) do add("Cooldown longer than expected: %s, still running %.1fs after its cast", key, seconds) end
     add("Bosses noticed, and by what: %s", #bosses > 0 and table.concat(bosses, ", ") or "none")
     add("Boss fights the game announced: %d, still announced long after: %d", T.fights, T.stuck)

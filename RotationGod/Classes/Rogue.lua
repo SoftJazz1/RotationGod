@@ -122,8 +122,8 @@ local list = {
 }
 
 RG.classes.ROGUE = {
-    name = "Rogue", poisons = true, points = true, energy = 3, spells = spells, list = list, Discount = Discount, AfterCast = function(s, spell) if spell.finisher then s.buff.bootKnife = nil end end, rush = "adrenalineRush",
-    trees = { "Assassination", "Combat", "Subtlety" },
+    name = "Rogue", reminders = "rogue", points = true, energy = 3, spells = spells, list = list, Discount = Discount, AfterCast = function(s, spell) if spell.finisher then s.buff.bootKnife = nil end end, rush = "adrenalineRush",
+    trees = { "Assassination", "Combat", "Subtlety" }, short = { "Assassin" },
     -- Talents by spell: name, tree.
     talents = {
         [13741] = { "improvedGouge", 1 }, [14144] = { "remorselessAttacks", 1 }, [14138] = { "malice", 1 }, [14156] = { "ruthlessness", 1 }, [14168] = { "improvedExposeArmor", 1 },
@@ -136,9 +136,12 @@ RG.classes.ROGUE = {
         [1224782] = { "dirtyTricks", 3 }, [13976] = { "initiative", 3 }, [14183] = { "premeditation", 3 }, [14171] = { "serratedBlades", 3 }, [13981] = { "elusiveness", 3 }, [14278] = { "ghostlyStrike", 3 },
         [1310728] = { "quickGetaway", 3 }, [30894] = { "heightenedSenses", 3 }, [14185] = { "preparation", 3 }, [16511] = { "hemorrhage", 3 }, [1329286] = { "bootKnife", 3 }, [1316709] = { "deathMark", 3 },
     },
+    choice = "backstab",
+    buffs = { sliceAndDice = true, coldBlood = true, bladeFlurry = true, adrenalineRush = true, eluneLight = true, bloodFury = true, eureka = true },
+    debuffs = { garrote = true, rupture = true, hemorrhage = true, deathMark = true },
+    bleeds = { garrote = true, rupture = true }, mechanical = true, immuneKey = "noBleed", sortsKey = "sorts",
     -- What the game calls the effects on you, when that isn't the ability itself.
     buffIDs = { ghostly = 1329326, bootKnife = 1329285 },
-    -- Builds that live off their bleeds.
     -- Weapon-and-talent choices the simulator leaves to its user.
     Prepare = function(s, choice)
         if choice == "on" then s.useBackstab = true
