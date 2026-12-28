@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.7.0
+
+- **New settings window:** four tabs (Rotation, Look, Alerts, Talents) instead of one long list. Point at a row to read what it does.
+- **Sharper:** its lines and shapes are drawn for your screen's exact pixels, so nothing is blurred.
+- **Flash Powder flashes:** the reminder pulses red when you have none left, amber when you run low. Switch it off under Alerts.
+- Reminders show the item's icon.
+
+**Known limits**
+
+- The new window and the flashing are tested in a simulation so far, not in the game.
+- So is the hunter part.
+
 ## 0.6.0
 
 - **Hunter, all specs and all levels:** Beast Mastery, Marksmanship and Survival, at range, weaving or in melee. How you fight follows your talents, or pick it in the settings.

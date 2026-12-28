@@ -274,7 +274,7 @@ lua = start('Combat', 'Build("") RotationGodDB = {} '); check('no points yet', '
 lua = H.boot('Combat() C_Traits = nil '); check('unreadable talents say so', "can't be read" in say(lua) and not lua.execute('RotationGodMinimapButton:Click()'), say(lua))
 lua = H.boot('Game.class = { "Mage", "MAGE", 8 }'); lua.execute('PlayerSpellsFrame = { TalentsFrame = CreateFrame("Frame") } Sim.Fire("ADDON_LOADED", "Blizzard_PlayerSpells") RotationGodMinimapButton:Click()'); check('other classes: no talent advice', lua.eval('RotationGodTalentMarks == nil'))
 lua = start('Combat'); lua.execute('RotationGodMinimapButton:Click() RG.Set("spec", 2)')
-seen = lua.eval("""(function() local n = {} for _, f in ipairs(Sim.frames) do if f.label and f._shown and ({ ["Sinister Strike"] = 1, Venom = 1, Mutilate = 1, ["Death Mark"] = 1 })[f.label:GetText()] then n[#n + 1] = f.label:GetText() end end return table.concat(n, ",") end)()""")
+seen = lua.eval("""(function() local n = {} for _, f in ipairs(Sim.frames) do if f.label and f._shown and f._parent._shown and ({ ["Sinister Strike"] = 1, Venom = 1, Mutilate = 1, ["Death Mark"] = 1 })[f.label:GetText()] then n[#n + 1] = f.label:GetText() end end return table.concat(n, ",") end)()""")
 check('settings: only the picked spec shows its builds', set(seen.split(',')) == {'Sinister Strike', 'Venom'}, seen)
 
 # Poisons: a small window of its own
@@ -436,8 +436,37 @@ lua = hunt('Beasts', 'Game.pet = false '); check('no pet: no Bestial Wrath', 'Be
 
 # Hunter: settings, talents, pictures
 lua = hunt('Marks'); lua.execute('RotationGodMinimapButton:Click()'); t = lua.eval('(function() local t = {} for _, f in ipairs(Sim.frames) do for _, c in ipairs(f._children) do if c._text then t[#t + 1] = c._text end end end return table.concat(t, "|") end)()')
-check('hunter settings', all(x in t for x in ("Hunter's Mark", 'Count enemies', 'Pet and ammo reminder', 'Mana bar', 'Weave', 'Marks')) and 'Backstab' not in t and 'Combo points' not in t, t)
+check('hunter settings', all(x in t for x in ("Hunter's Mark", 'Count enemies', 'Pet and ammo', 'Mana bar', 'Weave', 'Marks')) and 'Backstab' not in t and 'Combo points' not in t, t)
 if len(sys.argv) > 1: H.shot(lua, sys.argv[1] + '/hunter_settings.png', (300, 0, 1280, 800))
+
+# The settings window: tabs, whole pixels at every resolution, nothing outside its card
+TAB = 'for _, f in ipairs(Sim.frames) do if f._type == "Button" and f.label and f.label:GetText() == "%s" then f:Click() break end end '
+EDGES = '''(function() local win, k = RotationGodSettings, %s local out, n = {}, 0
+    for _, o in ipairs(DrawList()) do if o.kind == "tex" and o.file:find("ui_") then n = n + 1 for _, v in ipairs({ o.l * k, o.t * k, o.r * k, o.b * k }) do if math.abs(v - math.floor(v + 0.5)) > 0.02 then out[#out + 1] = o.file:match("ui_%%S+") .. " " .. v end end end end
+    return n > 50 and table.concat(out, ", ", 1, math.min(6, #out)) or "nothing drawn" end)()'''
+for wide, high, scale, want in ((2560, 1600, 1, 'ui_%S+_20'), (1280, 800, 1, '_10'), (1920, 1200, 1, '_15'), (3840, 2400, 1, '_30'), (2560, 1600, 0.7, '_15'), (1366, 854, 0.64, '_10')):
+    for game, names_ in (('rogue', ('Rotation', 'Look', 'Alerts', 'Talents')), ('hunter', ('Rotation', 'Look', 'Alerts', 'Talents'))):
+        lua = H.boot('Sim.wide, Sim.tall, UIParent._scale = %d, %d, 1 %s' % (wide, high, 'Subtlety()' if game == 'rogue' else 'Weave()'), game); lua.execute('UIParent.GetEffectiveScale = function() return %g end UIParent.GetHeight = function() return 800 / %g end UIParent.GetWidth = function() return 1280 / %g end RotationGodMinimapButton:Click()' % (scale, scale, scale))
+        for one in names_:
+            lua.execute(TAB % one); bad = lua.eval(EDGES % (high / 800)); check('whole pixels: %dx%d at %g, %s, %s' % (wide, high, scale, game, one), bad == '', bad)
+        l, b, r, t = lua.eval('Rect(RotationGodSettings)'); check('fits the screen: %dx%d at %g, %s' % (wide, high, scale, game), l >= 0 and b >= 0 and r <= 1280 and t <= 800, (l, b, r, t))
+for game, spec in (('rogue', 'Subtlety'), ('hunter', 'Marks')):
+    lua = H.boot(spec + '() Game.items[5140] = 20 ', game); lua.execute('Sim.fontsLoaded = true RotationGodMinimapButton:Click()')
+    for one in ('Rotation', 'Look', 'Alerts', 'Talents'):
+        lua.execute(TAB % one); shown = lua.eval('(function() local n = "" for _, p in ipairs(RotationGodSettings.pages) do if p._shown then n = n .. p.name end end return n end)()'); check(game + ' tab: ' + one, shown == one, shown)
+        clash = lua.eval('''(function() local out = {} for _, f in ipairs(Sim.frames) do if f._points and f._w == 368 and f._h == 36 then local name, l0, _, r0 = f._children[#f._children], Rect(f)
+            local _, _, nr = Rect(name) for _, o in ipairs(Sim.frames) do if o._parent == f and o._shown then local ol = Rect(o) if ol < nr + 4 then out[#out + 1] = name:GetText() end end end end end return table.concat(out, ", ") end)()'''); check(game + ' ' + one + ': no label under its control', clash == '', clash)
+        if len(sys.argv) > 1: lua.execute('Sim.Wait(0.2)'); H.shot(lua, sys.argv[1] + '/new_%s_%s.png' % (game, one), tuple(int(v) + d for v, d in zip((lambda l, b, r, t: (l, 800 - t, r, 800 - b))(*lua.eval('Rect(RotationGodSettings)')), (-6, -6, 7, 7))))
+
+# The Flash Powder reminder pulses
+def shades(setup, more=''):
+    lua = start('Subtlety', BLADES + 'Game.items[5140] = %s ' % setup); lua.execute(more + ' Sim.Wait(0.6)'); return lua.eval('''(function() local low, high = 9, 0 for i = 1, 40 do Sim.Wait(0.05) for _, f in ipairs(Sim.frames) do if f.hand and f._shown and f.hand:GetText() == "Flash Powder" then low, high = math.min(low, f.back._color[1]), math.max(high, f.back._color[1]) end end end return low, high end)()''')
+low, high = shades('0'); check('none left: pulses', low < 0.12 and high > 0.5, (low, high))
+low, high = shades('3'); check('a few left: pulses too', high > 0.5, (low, high))
+low, high = shades('0', 'RG.Set("flash", false)'); check('switched off: still', high < 0.08 and low < 1, (low, high))
+low, high = shades('20'); check('enough: not shown', low == 9, (low, high))
+lua = start('Subtlety', BLADES + 'Game.poison = { [1] = 110 } Game.items[5140] = 20 '); lua.execute('RotationGodMinimapButton:Click() RG.Set("flash", true) RG.FlashNow(true) Sim.Wait(0.6)'); check('switching it on shows it for a moment', 'Flash Powder: Preview' in pois(lua), pois(lua)); lua.execute('Sim.Wait(4)'); check('then it is gone', 'Preview' not in pois(lua), pois(lua))
+if len(sys.argv) > 1: lua = start('Subtlety', BLADES + 'Game.poison = { [1] = 110 } Game.items[5140] = 0 '); lua.execute('Sim.Wait(1.7)'); H.shot(lua, sys.argv[1] + '/flash.png', (480, 520, 860, 760))
 for spec in HUNTS:
     lua = hunt(spec); check(spec + ': its own build is recognised, nothing to fix', lua.eval('RG.Talents.Advice().missing') == 0 and lua.eval('RG.Talents.Advice().wrong') == 0, lua.eval('RG.Talents.Say(RG.Talents.Advice())'))
 for i in range(1, 6):

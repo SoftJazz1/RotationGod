@@ -225,6 +225,7 @@ local LOW = 180                                     -- seconds
 local WEAPON, FISHING = 2, 20
 local POWDER, FEW = 5140, 5
 local note, rows, lastLook = nil, {}, -10
+local updateNote
 
 local function placeNote()
     note:ClearAllPoints()
@@ -261,6 +262,19 @@ local function poisonLeft(hand, now)
     return left
 end
 
+local preview = -1
+function RG.FlashNow(on) preview = on and GetTime() + 4 or -1 updateNote(GetTime(), true) end
+local function itemIcon(id) return id and C_Item and C_Item.GetItemInfoInstant and select(5, C_Item.GetItemInfoInstant(id)) or nil end
+-- A calm pulse, a little under one a second.
+local function pulse()
+    for _, f in ipairs(rows) do
+        if f.flash then
+            local much, c = 0.5 - 0.5 * math.cos(GetTime() * 5.4), f.color
+            f.back:SetVertexColor(0.067 + (c[1] - 0.067) * 0.6 * much, 0.071 + (c[2] - 0.071) * 0.6 * much, 0.094 + (c[3] - 0.094) * 0.6 * much, 0.95)
+        end
+    end
+end
+
 local function newRow(i)
     local f = CreateFrame("Frame", nil, note)
     f:SetSize(174, 26)
@@ -278,56 +292,71 @@ local function newRow(i)
     f.mark:SetPoint("TOPLEFT", f, "TOPLEFT", 1, -1)
     f.mark:SetPoint("BOTTOMRIGHT", f, "BOTTOMLEFT", 4, 1)
     f.hand, f.say = f:CreateFontString(nil, "OVERLAY"), f:CreateFontString(nil, "OVERLAY")
-    f.hand:SetPoint("LEFT", f, "LEFT", 12, 0)
+    f.pic = f:CreateTexture(nil, "ARTWORK")
+    f.pic:SetSize(18, 18)
+    f.pic:SetPoint("LEFT", f, "LEFT", 8, 0)
+    f.pic:SetTexCoord(0.08, 0.92, 0.08, 0.92)
     f.say:SetPoint("RIGHT", f, "RIGHT", -10, 0)
     for _, text in ipairs({ f.hand, f.say }) do text:SetFont(FONT, 12, "") text:SetTextColor(0.945, 0.953, 0.969, 1) end
     return f
 end
 
-local function updateNote(now, force)
+function updateNote(now, force)
     if not force and now - lastLook < 0.5 then return end
     lastLook = now
     local moving = RG.SettingsShown and RG.SettingsShown() or false
     local used = 0
-    local function put(name, text, r, g, b)
+    local function put(name, text, r, g, b, icon, flash)
         used = used + 1
         rows[used] = rows[used] or newRow(used)
-        rows[used].hand:SetText(name)
+        local f = rows[used]
+        f.pic:SetShown(icon ~= nil)
+        if icon then f.pic:SetTexture(icon) end
+        f.hand:ClearAllPoints()
+        f.hand:SetPoint("LEFT", f, "LEFT", icon and 32 or 12, 0)
+        f.flash, f.color = flash or false, { r, g, b }
+        if not flash then f.back:SetVertexColor(0.067, 0.071, 0.094, 0.95) end
+        f.hand:SetText(name)
         rows[used].say:SetText(text)
-        rows[used].say:SetTextColor(r, g, b, 1)
+        rows[used].say:SetTextColor(flash and 1 or r, flash and 1 or g, flash and 1 or b, 1)
         rows[used].mark:SetVertexColor(r, g, b, 1)
     end
     local red, amber = { 0.937, 0.447, 0.447 }, { 0.949, 0.722, 0.353 }
     local look = RG.class.reminders and RG.db.poisons and RG.db.shown and (moving or not Ask("IsResting") and not Ask("UnitIsDeadOrGhost", "player"))
     if look and RG.class.reminders == "hunter" then
+        local paw = Ask("C_Spell.GetSpellTexture", 883)  -- Call Pet
         local lone = (RG.Tracker.model.talent.loneWolf or 0) > 0
         local riding = Ask("IsMounted") or Ask("UnitOnTaxi", "player")
         if Ask("UnitExists", "pet") then
             local mood = Ask("C_PetInfo.GetPetHappiness")
-            if Ask("UnitIsDeadOrGhost", "pet") then if not lone then put("Pet", "Dead", unpack(red)) end
-            elseif lone then put("Lone Wolf", "Pet is out", unpack(amber))
-            elseif mood == 1 then put("Pet", "Unhappy, feed it", unpack(red))
-            elseif mood == 2 then put("Pet", "Not happy yet", unpack(amber)) end
-        elseif not lone and not riding and (Ask("C_SpellBook.IsSpellKnown", 883) or Ask("IsPlayerSpell", 883)) then put("Pet", "Not out", unpack(amber)) end
+            if Ask("UnitIsDeadOrGhost", "pet") then if not lone then put("Pet", "Dead", red[1], red[2], red[3], paw) end
+            elseif lone then put("Lone Wolf", "Pet is out", amber[1], amber[2], amber[3], paw)
+            elseif mood == 1 then put("Pet", "Unhappy, feed it", red[1], red[2], red[3], paw)
+            elseif mood == 2 then put("Pet", "Not happy yet", amber[1], amber[2], amber[3], paw) end
+        elseif not lone and not riding and (Ask("C_SpellBook.IsSpellKnown", 883) or Ask("IsPlayerSpell", 883)) then put("Pet", "Not out", amber[1], amber[2], amber[3], paw) end
         -- Ammo sits in slot 0. Without any, the count can't be trusted, the empty slot can.
         local weapon, kind, sub = Ask("GetInventoryItemID", "player", 18), nil, nil
         if weapon and C_Item and C_Item.GetItemInfoInstant then kind, sub = select(6, C_Item.GetItemInfoInstant(weapon)) end
         if kind == WEAPON and BOW[sub] and Ask("UnitUsesAmmo", "player") ~= false and Ask("C_PaperDollInfo.AmmoNeeded") ~= false then
             local left = Ask("GetInventoryItemCount", "player", 0)
-            if not Ask("GetInventoryItemID", "player", 0) then put("Ammo", "None", unpack(red))
-            elseif left and left < 200 then put("Ammo", left .. " left", unpack(left < 50 and red or amber)) end
+            local arrows, c = Ask("GetInventoryItemID", "player", 0), left and left < 50 and red or amber
+            if not arrows then put("Ammo", "None", red[1], red[2], red[3], itemIcon(weapon))
+            elseif left and left < 200 then put("Ammo", left .. " left", c[1], c[2], c[3], itemIcon(arrows)) end
         end
         if used == 0 and moving then put("Reminders", "All good", 0.259, 0.788, 0.576) end
     elseif look and (Ask("UnitLevel", "player") or 0) >= 20 then
         for _, hand in ipairs(HANDS) do
             local left = poisonLeft(hand, now)
-            if left and left <= 0 then put(hand.name, "No poison", 0.937, 0.447, 0.447)
-            elseif left and left < LOW then put(hand.name, left < 60 and "Under 1 min" or ("%d min left"):format(math.ceil(left / 60)), 0.949, 0.722, 0.353) end
+            if left and left <= 0 then put(hand.name, "No poison", 0.937, 0.447, 0.447, itemIcon(hand.item))
+            elseif left and left < LOW then put(hand.name, left < 60 and "Under 1 min" or ("%d min left"):format(math.ceil(left / 60)), 0.949, 0.722, 0.353, itemIcon(hand.item)) end
         end
         -- Vanish takes one.
         local powder = RG.Tracker.model.known.vanish and Ask("C_Item.GetItemCount", POWDER)
-        if powder == 0 then put("Flash Powder", "None", 0.937, 0.447, 0.447)
-        elseif powder and powder < FEW then put("Flash Powder", powder .. " left", 0.949, 0.722, 0.353) end
+        local flash = RG.db.flash
+        if powder == 0 then put("Flash Powder", "None", 0.937, 0.447, 0.447, itemIcon(POWDER), flash)
+        elseif powder and powder < FEW then put("Flash Powder", powder .. " left", 0.949, 0.722, 0.353, itemIcon(POWDER), flash)
+        -- Just switched on: show what it looks like.
+        elseif powder and moving and now < preview then put("Flash Powder", "Preview", 0.937, 0.447, 0.447, itemIcon(POWDER), true) end
         -- Something to drag while the settings are open.
         if used == 0 and moving then put("Reminders", "All good", 0.259, 0.788, 0.576) end
     end
@@ -430,6 +459,7 @@ RG.OnStart(function()
         placeNote()
     end)
     placeNote()
+    note:SetScript("OnUpdate", pulse)
     note:Hide()
     RG.Layout()
     bar:Hide()

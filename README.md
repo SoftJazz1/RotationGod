@@ -14,6 +14,8 @@ For World of Warcraft: Forever. **Rogue** and **Hunter**, every spec, from level
 
 ![Icons for a hunter](docs/images/hunter.png)
 
+![Settings](docs/images/settings.png)
+
 <sub>Pictures are drawn from the addon's code by a test tool, with blank icons. They are not in-game screenshots.</sub>
 
 ## Install

@@ -41,7 +41,7 @@ function R:EnableMouse(v) self._mouse, self._clicks, self._motion = v, v, v end
 function R:SetMouseClickEnabled(v) self._clicks = v end
 function R:SetMouseMotionEnabled(v) self._motion = v end
 for _, name in ipairs({ "SetClampedToScreen", "SetMovable", "SetResizable", "SetResizeBounds", "EnableMouseWheel", "RegisterForDrag", "StartMoving", "StartSizing", "StopMovingOrSizing",
-    "SetShadowColor", "AddLine", "SetShadowOffset", "SetMultiLine", "SetAutoFocus", "SetFocus", "ClearFocus", "SetMaxLetters", "SetIgnoreParentScale", "HighlightText", "SetOwner" }) do R[name] = function() end end
+    "SetShadowColor", "AddLine", "SetShadowOffset", "SetMultiLine", "SetAutoFocus", "SetFocus", "ClearFocus", "SetMaxLetters", "HighlightText", "SetOwner" }) do R[name] = function() end end
 local ORDER = { BACKGROUND = 1, BORDER = 2, ARTWORK = 3, OVERLAY = 4 }
 function R:CreateTexture(_, layer, _, sub) local t = region("tex", self) t._layer = ORDER[layer or "ARTWORK"] * 100 + (sub or 0) self._children[#self._children + 1] = t return t end
 function R:CreateFontString(_, layer) local t = region("text", self) t._layer = ORDER[layer or "ARTWORK"] * 100 + 50 self._children[#self._children + 1] = t return t end
@@ -75,7 +75,9 @@ function R:GetVerticalScroll() return self._scroll or 0 end
 function R:SetVerticalScroll(v) self._scroll = v end
 function R:Click() assert(self._shown) self._scripts.OnClick(self) end
 
-local function eff(r) local s = 1 while r do s = s * r._scale r = r._parent end return s end
+function R:SetIgnoreParentScale(v) self._alone = v end
+function GetPhysicalScreenSize() return Sim.wide or 2560, Sim.tall or 1600 end
+local function eff(r) local s = 1 while r do s = s * r._scale if r._alone then break end r = r._parent end return s end
 function R:GetEffectiveScale() return eff(self) end
 function GetCursorPosition() return Sim.cursor[1], Sim.cursor[2] end
 local FX = { TOPLEFT = 0, LEFT = 0, BOTTOMLEFT = 0, TOP = .5, CENTER = .5, BOTTOM = .5, TOPRIGHT = 1, RIGHT = 1, BOTTOMRIGHT = 1 }
