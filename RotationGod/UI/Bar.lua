@@ -32,7 +32,7 @@ local function newIcon(i)
     return f
 end
 
--- Combo points: five pieces of an arc that hugs the big icon, filled from the bottom. All five turn gold.
+-- Combo points: five pieces of an arc that hugs the big icon, filled from the bottom. All five turn orange.
 local MOON = "Interface\\AddOns\\RotationGod\\Media\\moon"
 local moon, pieces
 local function buildMoon()
@@ -70,8 +70,8 @@ local function drawMoon(cp)
     moon.shown = cp
     for i = 1, 5 do
         if i > cp then pieces[i]:SetVertexColor(0.188, 0.212, 0.255, 1)
-        elseif cp >= 5 then pieces[i]:SetVertexColor(0.949, 0.722, 0.353, 1)
-        else pieces[i]:SetVertexColor(0.412, 0.655, 1, 1) end
+        elseif cp >= 5 then pieces[i]:SetVertexColor(0.96, 0.52, 0.20, 1)
+        else pieces[i]:SetVertexColor(0.93, 0.80, 0.33, 1) end
     end
 end
 

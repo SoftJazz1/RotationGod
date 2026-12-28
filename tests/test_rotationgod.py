@@ -305,13 +305,13 @@ p = start('Subtlety', BLADES + 'Game.poison = {} UnitLevel = function() return 1
 p = start('Combat', 'Game.group = true Game.items[5140] = 0 '); check('no Flash Powder: no Vanish', 'Vanish' not in names(follow(p, 45)))
 
 # Combo points
-def arc(lua): return lua.eval("""(function() local s = "" for i = 1, 5 do for _, f in ipairs(Sim.frames) do if f.pieces and f._shown then local c = f.pieces[i]._color s = s .. (c[1] > 0.9 and "G" or c[3] > 0.9 and "B" or ".") end end end return s end)()""")
+def arc(lua): return lua.eval("""(function() local s = "" for i = 1, 5 do for _, f in ipairs(Sim.frames) do if f.pieces and f._shown then local c = f.pieces[i]._color s = s .. (c[1] > 0.9 and c[2] < 0.6 and "O" or c[1] > 0.9 and "Y" or ".") end end end return s end)()""")
 m = start('Subtlety'); seen = {}
 for cp in (0, 1, 3, 4, 5, 2): m.execute('Game.cp = %d Sim.Wait(1)' % cp); seen[cp] = arc(m)
-check('combo points fill the arc', seen == {0: '.....', 1: 'B....', 2: 'BB...', 3: 'BBB..', 4: 'BBBB.', 5: 'GGGGG'}, seen)
+check('combo points fill the arc', seen == {0: '.....', 1: 'Y....', 2: 'YY...', 3: 'YYY..', 4: 'YYYY.', 5: 'OOOOO'}, seen)
 m.execute('RG.Set("points", false) Sim.Wait(0.3)'); check('and can be switched off', arc(m) == '', arc(m))
 m.execute('RG.Set("points", true) RG.Set("grow", "LEFT") Sim.Wait(0.3)'); check('back on, also with the icons to the left', len(arc(m)) == 5, arc(m))
-m = start('Subtlety', HIDDEN % 'false' + 'Game.cp = 3 '); m.execute('Game.cp = 3 Sim.Wait(1)'); check('works where values are hidden', arc(m) == 'BBB..', arc(m))
+m = start('Subtlety', HIDDEN % 'false' + 'Game.cp = 3 '); m.execute('Game.cp = 3 Sim.Wait(1)'); check('works where values are hidden', arc(m) == 'YYY..', arc(m))
 # Energy
 BARS = """(function() for _, f in ipairs(Sim.frames) do if f.fill and f.fill.SetStatusBarTexture and f.fill._fillTex then return f end end end)()"""
 m = start('Subtlety', BLADES); m.execute('EB = ' + BARS + ' Game.energy = 40 Sim.Wait(0.1)')

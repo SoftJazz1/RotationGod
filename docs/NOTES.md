@@ -98,7 +98,7 @@ A small window under the icons, dragged on its own while the settings are open (
 
 ## Combo points (0.3.0)
 
-Five pieces of an arc left of the big icon (right of it when the icons go left), filled from the bottom, blue, all gold at five. Pictures from `tools/make_moon.py`. New picture files need a full restart of the game. Combo points were never hidden in any report.
+Five pieces of an arc left of the big icon (right of it when the icons go left), filled from the bottom, yellow like the energy bar, all orange at five (blue and gold before 0.5.1). Pictures from `tools/make_moon.py`. New picture files need a full restart of the game. Combo points were never hidden in any report.
 - 0.3.1: 0.3.0 failed at login in the real game: it kept its pictures in the frame itself and used index 0, where the client keeps a frame's own handle. The stand-in client now does the same, and shows the failure.
 
 2026-12-27, the player confirmed in game with 0.3.1: the combo point arc, the opening Premeditation on a remembered boss, the poison and Flash Powder reminders and dragging their window. Also Targeted By 1.5.1: enemy nameplates on and friendly ones off in dungeons.
