@@ -116,7 +116,7 @@ check('report lists it', 'boss remembered: ' in room.eval('RG.Report.Text()'))
 room.execute('Game.combat = true Sim.Fire("ENCOUNTER_START", 1) Game.target.kind = "normal" Sim.Wait(6) Target(Enemy("elite")) Sim.Wait(1)'); check('a target picked long after the start is not learned', room.eval('(function() local n = 0 for k in pairs(RotationGodDB.bosses) do n = n + 1 end return n end)()') == 1)
 # A boss fight the game never calls over, and helpers in one
 def foe(room, level, fight=True): room.execute('Mob = Enemy("elite") Mob.level = %d Target(Mob) Game.stealth = false Game.combat = %s Sim.Wait(1)' % (level, 'true' if fight else 'false')); return room.eval('RG.Tracker.model.big')
-for how, begin in (('event', 'Sim.Fire("ENCOUNTER_START", 1)'), ('asked', 'C_InstanceEncounter = { IsEncounterInProgress = function() return true end } Sim.Fire("ENCOUNTER_START", 1)'), ('asked, no event', 'C_InstanceEncounter = { IsEncounterInProgress = function() return true end }')):
+for how, begin in (('event', 'Sim.Fire("ENCOUNTER_START", 1)'), ('asked', 'C_InstanceEncounter = { IsEncounterInProgress = function() return true end } Sim.Fire("ENCOUNTER_START", 1)')):
     room = start('Subtlety', HIDE + ROOM, 'elite'); foe(room, 58, False); room.execute(begin); tag = ' (' + how + ')'
     check('the boss counts' + tag, foe(room, 58) is True)
     check('a lower helper does not' + tag, foe(room, 57) is False and foe(room, 55) is False and foe(room, 58) is True)
@@ -130,6 +130,12 @@ room.execute('Sim.Fire("ENCOUNTER_START", 1) Game.stealth = false Game.combat = 
 room.execute('Sim.Fire("PLAYER_ENTERING_WORLD")'); check('next run: again', again(room))
 room = start('Subtlety', HIDE + ROOM + 'UnitAffectingCombat = function(u) if u == "party2" then return Game.ally or false end return u == "player" and Game.combat or false end ', 'elite'); foe(room, 58, False); room.execute('Sim.Fire("ENCOUNTER_START", 1)'); foe(room, 58)
 room.execute('Game.ally = true Game.combat = false Sim.Wait(10)'); check('your group still fights: still a boss', room.eval('RG.Tracker.model.big') is True)
+# The game claims a boss fight on every pull: right after a reload, five pulls of ordinary elites, played for real
+CLAIMS = 'C_InstanceEncounter = { IsEncounterInProgress = function() return true end } IsEncounterInProgress = C_InstanceEncounter.IsEncounterInProgress '
+room = start('Subtlety', HIDE + ROOM + CLAIMS, 'elite'); check('after a reload, trash is trash', not any(foe(room, l) for l in (57, 55, 60, 58, 57)))
+check('report shows the false claim', 'boss fight false, game claims one true' in room.eval('RG.Report.Text()'))
+for spec in ('Subtlety', 'Combat', 'Assassination'):
+    n = names(follow(start(spec, HIDE + ROOM + CLAIMS + 'Game.group = true ', 'elite'), 45)); check('none suggested on it: ' + spec, not {'BladeFlurry', 'AdrenalineRush', 'Vanish', 'Preparation', 'EluneLight', 'ColdBlood', 'Premeditation'} & set(n) and len(n) > 10, n)
 # Before the pull
 def before(level, where='party', kind='elite', more=''):
     lua = start('Subtlety', 'IsInInstance = function() return true, "%s" end UnitIsBossMob = function() return false end %s' % (where, more), kind); lua.execute('Game.target.level = %d Game.stealth = true Sim.Wait(0.5)' % level); return lua.eval('Shown()')
@@ -154,11 +160,12 @@ lua.execute('Sim.Fire("ENCOUNTER_START", 1)'); check('hidden, in an encounter: a
 lua.execute('Sim.Fire("ENCOUNTER_END", 1)'); check('and stops when it ends', big(lua) is False)
 NOFRAMES = 'local e = UnitExists UnitExists = function(x) if x:find("^boss") then return false end return e(x) end UnitIsBossMob = function() return false end C_InstanceEncounter = { IsEncounterInProgress = function() return Game.encounter or false end } '
 two = start('Combat', NOFRAMES, 'elite'); check('an elite nobody marks: not a boss', big(two) is False)
-two.execute('Game.encounter = true'); check('the game says a boss fight is on: a boss', big(two) is True)
+two.execute('Game.encounter = true'); check('the game only claims a boss fight: not a boss', big(two) is False)
+two.execute('Sim.Fire("ENCOUNTER_START", 1)'); check('it announces one: a boss', big(two) is True)
 check('and gets the big ones', 'AdrenalineRush' in names(follow(two, 30)))
-two.execute('Game.encounter = false'); check('over when the fight is', big(two) is False)
-two.execute('Game.target.kind = "normal" Game.encounter = true'); check('ordinary helpers never count', big(two) is False)
-check('report lists the elites', 'elite level 60, boss check false, boss fight true, boss frame false: encounter' in two.eval('RG.Report.Text()'), two.eval('RG.Report.Text()')[-600:])
+two.execute('Sim.Fire("ENCOUNTER_END", 1, "x", 1, 5, 1)'); check('over when the fight is', big(two) is False)
+two.execute('Game.target.kind = "normal" Sim.Fire("ENCOUNTER_START", 1)'); check('ordinary helpers never count', big(two) is False)
+check('report lists the elites', 'elite level 60, boss check false, boss fight true, game claims one true, boss frame false: encounter' in two.eval('RG.Report.Text()'), two.eval('RG.Report.Text()')[-600:])
 two = start('Combat', NOFRAMES + 'C_InstanceEncounter = nil ', 'elite'); two.execute('Sim.Fire("ENCOUNTER_START", 1)'); check('or announces one', big(two) is True and 'announced: 1' in two.eval('RG.Report.Text()'))
 check('report says how bosses were noticed', 'Bosses noticed, and by what: boss frame 1' in lua.eval('RG.Report.Text()'))
 lua = start('Combat', 'RotationGodDB = { cooldowns = "always" } ', 'normal'); check('unless you ask', 'BladeFlurry' in names(follow(lua, 30)))

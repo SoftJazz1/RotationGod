@@ -398,15 +398,16 @@ local function checkMiss(now)
 end
 
 -- Most dungeon bosses are plain elites to UnitClassification. UnitIsBossMob is what the game's own target frame asks.
--- It doesn't know all of them, so an elite also counts while the game says a boss fight is on. Of the elites in that fight,
+-- It doesn't know all of them, so an elite also counts in a boss fight the game announced. Of the elites in that fight,
 -- only the highest level counts: the others are helpers.
 local encounter = false
 local stale, joined, idle, top = false, false, nil, nil -- the game can go on saying so long after the fight
 local bossSpot, killed = nil, {}
 Tracker.bosses, Tracker.elites, Tracker.fights, Tracker.stuck = {}, {}, 0, 0
-local function announced() return encounter or Ask("C_InstanceEncounter.IsEncounterInProgress") or Ask("IsEncounterInProgress") or false end
+-- Only the start signal counts. Asked directly, the game says yes on ordinary dungeon pulls too (seen in Stratholme), so that's for the report only.
+local function claimed() return Ask("C_InstanceEncounter.IsEncounterInProgress") or Ask("IsEncounterInProgress") or false end
 local function newFight() stale, joined, idle, top, bossSpot = false, false, nil, nil, nil end
-local function fightingBoss() return not stale and announced() end
+local function fightingBoss() return encounter and not stale end
 local function groupFights()
     local raid = Ask("IsInRaid")
     for i = 1, raid and 40 or 4 do if Ask("UnitAffectingCombat", (raid and "raid" or "party") .. i) then return true end end
@@ -414,7 +415,7 @@ local function groupFights()
 end
 -- Six seconds with nobody fighting: it's over, whatever the game says. Vanish is shorter than that.
 local function watchFight(now)
-    if not announced() then newFight() return end
+    if not encounter then newFight() return end
     if stale then return end
     if model.combat then joined, idle = true, nil
     elseif joined and groupFights() then idle = nil
@@ -452,8 +453,8 @@ local function noteElite(by)
     if not kind or kind == "normal" or kind == "minus" or kind == "trivial" then return end
     current.noted = by or false
     local frame = Ask("UnitExists", "boss1")
-    table.insert(Tracker.elites, ("%s level %s, boss check %s, boss fight %s, boss frame %s: %s"):format(kind, tostring(Ask("UnitLevel", "target") or "?"),
-        tostring(Ask("UnitIsBossMob", "target") or false), tostring(fightingBoss()), tostring(frame or false), by or "not a boss"))
+    table.insert(Tracker.elites, ("%s level %s, boss check %s, boss fight %s, game claims one %s, boss frame %s: %s"):format(kind, tostring(Ask("UnitLevel", "target") or "?"),
+        tostring(Ask("UnitIsBossMob", "target") or false), tostring(fightingBoss()), tostring(claimed()), tostring(frame or false), by or "not a boss"))
     if #Tracker.elites > 15 then table.remove(Tracker.elites, 1) end
 end
 -- Where a boss stood and what the game tells about it, so it's known before the pull next time.

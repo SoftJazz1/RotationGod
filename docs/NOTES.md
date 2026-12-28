@@ -116,3 +116,7 @@ From a 0.4.0 report (Stratholme): one boss fight announced, eight elites taken f
 - In a boss fight only elites of the highest level seen in it count. Helpers of the boss's own level still do.
 - A boss's room no longer gets the opening Premeditation once that boss was killed (last value of ENCOUNTER_END), until the next loading screen.
 - The energy bar is confirmed in game.
+
+## Only the start signal counts (0.4.2)
+
+A 0.4.1 report (Stratholme, right after a reload): no ENCOUNTER_START, but IsEncounterInProgress said yes on a plain level 57 elite. That question is no longer used, only shown in the report ("game claims one"). Price: after a /reload in the middle of a boss fight, a boss that neither UnitIsBossMob nor a boss frame marks isn't known until the next pull.
