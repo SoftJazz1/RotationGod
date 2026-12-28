@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.9.2
+
+- **Gold tracker:** clearer hover texts. The buttons now say Reset, Pause and Start.
+
+**Known limits**
+
+- The pause button, and the green energy line from 0.9.1, are tested in a simulation so far.
+
 ## 0.9.1
 
 - **Gold tracker:** a pause button next to reset. While paused, neither time nor gold counts.
