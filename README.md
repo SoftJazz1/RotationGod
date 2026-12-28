@@ -42,6 +42,7 @@ In the game, you get one line in chat when someone in your guild or group has a 
 - **Big cooldowns on bosses only**, unless you choose otherwise.
 - **Rogue:** Assassination, Combat and Subtlety, combo points, energy, poison reminders, no bleeds on creatures that are immune.
 - **Pick Lock button:** shows when a rogue carries a locked box they have the skill for. One click picks it, the next one opens it. Hidden in fights and at shops.
+- **Gold tracker:** a thin strip with your session gold, gold per hour and time, for every class. Off until you switch it on under **Extras**.
 - **Hunter:** Beast Mastery, Marksmanship and Survival, at range, weaving or in melee. Mana bar, reminders for pet and ammo, Multi-Shot and Volley when several enemies fight you.
 - **A red icon** means you're out of its reach. For a weaving hunter: walk in, or walk back out.
 - **Talents:** pick a build and see where your next points go. It never spends a point.

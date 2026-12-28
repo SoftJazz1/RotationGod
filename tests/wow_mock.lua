@@ -186,6 +186,8 @@ Game = { energy = 100, max = 100, cp = 0, buffs = {}, target = nil, cd = {}, hel
     hide = { power = false, points = false, auras = false, cooldowns = false, guid = false }, enemies = {}, gear = {}, keys = {}, bars = {}, plates = true, class = { "Rogue", "ROGUE", 4 }, usable = true }
 local function fight(k) return Game.hide[k] and (Game.combat or Game.dungeon and k == "guid") or false end
 function GetTime() return Sim.now end
+function time() return 1700000000 + math.floor(Sim.now) end
+function GetMoney() return Game.money or 0 end
 function UnitClass() return unpack(Game.class) end
 function GetBuildInfo() return "1.60.1", "71619", "Dec 2026", 16001 end
 function date() return "12:00:00" end

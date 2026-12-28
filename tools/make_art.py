@@ -10,3 +10,9 @@ for start in (200, 20):
     d.polygon([P(x + 4.4 * math.cos(t), y + 4.4 * math.sin(t)), P(x + 3.3 * math.cos(a), y + 3.3 * math.sin(a)), P(x - 3.3 * math.cos(a), y - 3.3 * math.sin(a))], fill=255)
 d.polygon([P(13.6, 6.4), P(8.6, 12.9), P(11.6, 12.9), P(10.4, 17.6), P(15.4, 11.1), P(12.4, 11.1)], fill=255)
 img = Image.new('RGBA', (N, N), (255, 255, 255, 0)); img.putalpha(m.resize((N, N), Image.LANCZOS)); img.save(os.path.join(OUT, 'logo.tga'), compression=None)
+
+# The reset arrow: most of a circle with a head on its end.
+m = Image.new('L', (N * SS, N * SS), 0); d = ImageDraw.Draw(m)
+d.arc([*P(3.5, 3.5), *P(20.5, 20.5)], -20, 270, fill=255, width=int(2.4 * k))
+d.polygon([P(12, 0.4), P(18.2, 4.7), P(12, 9)], fill=255)
+img = Image.new('RGBA', (N, N), (255, 255, 255, 0)); img.putalpha(m.resize((N, N), Image.LANCZOS)); img.save(os.path.join(OUT, 'reset.tga'), compression=None)

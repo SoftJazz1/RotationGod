@@ -266,7 +266,7 @@ local function lookPage()
     close(f)
 end
 local function alertPage()
-    local p = newPage("alerts", "Alerts")
+    local p = newPage("alerts", "Extras")
     local f = card(p)
     if RG.className == "ROGUE" then
         switch(f, "Poisons and Flash Powder", "poisons", "A small window when you run out. Not while resting.")
@@ -275,6 +275,7 @@ local function alertPage()
     elseif RG.className == "HUNTER" then
         switch(f, "Pet and ammo", "poisons", "A small window when something is missing. Not while resting.")
     end
+    switch(f, "Gold tracker", "gold", "A thin strip with the gold you made this session, how much that is an hour, and for how long. Drag it anywhere.", function() RG.Gold() end)
     switch(f, "New version", "updates", "One line in chat when someone in your guild or group has a newer one. They see your version number, nothing else.")
     close(f)
 end

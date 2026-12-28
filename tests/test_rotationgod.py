@@ -327,6 +327,33 @@ if len(sys.argv) > 1:
     b = bags(); b.execute('Put(1, 5, 4632, true) Put(1, 6, 4633, true) Target(Enemy("normal")) Sim.Wait(0.5)'); H.shot(b, sys.argv[1] + '/pick1.png', (480, 440, 860, 660))
     b.execute('Game.bags[1][5].shut = false Sim.Fire("BAG_UPDATE_DELAYED") Sim.Wait(0.3)'); H.shot(b, sys.argv[1] + '/pick2.png', (480, 440, 860, 660))
 
+# The gold strip
+GOLD = """
+function Strip() local f = RotationGodGold if not f or not f._shown then return "" end local out = {}
+    for _, g in ipairs(f.groups) do local t = {} for _, p in ipairs(g.parts) do if p._text ~= "" then t[#t + 1] = p._text end end out[#out + 1] = g.label._text .. " " .. table.concat(t, " ") end return table.concat(out, ", ") .. ", " .. f.clock._text end
+function Enter(login) Sim.Fire("PLAYER_ENTERING_WORLD", login, not login) end
+"""
+def gold(more='', on=True, game='rogue', spec='Combat'): lua = H.boot(spec + '() ' + GOLD + 'Game.money = 1130000 RotationGodDB = { gold = %s %s } ' % (str(on).lower(), more), game); lua.execute('Enter(true) Sim.Wait(0.1)'); return lua
+g = gold(on=False); check('gold strip: off unless switched on', g.eval('Strip()') == '' and H.boot('Combat()').eval('RG.db.gold') is False)
+g.execute('Game.money = 1131000 Sim.Wait(100) RG.Set("gold", true) RG.Gold()'); check('switched on later: the session began at login', g.eval('Strip()').startswith('Session 10s 0c, Per hour 3g 6'), g.eval('Strip()'))
+g = gold(); check('at the start', g.eval('Strip()') == 'Session 0c, Per hour -, 0m 00s', g.eval('Strip()'))
+g.execute('Sim.now = Sim.now + 1102 Game.money = 1130000 + 116635 Sim.Fire("PLAYER_MONEY") Sim.Wait(0.1)'); check('as in the example: 11g 66s 35c in 18m 22s', g.eval('Strip()') == 'Session 11g 66s 35c, Per hour 38g 10s, 18m 22s', g.eval('Strip()'))
+g.execute('Enter(false) Sim.Wait(0.1)'); check('a reload or a loading screen goes on', g.eval('Strip()').startswith('Session 11g 66s 35c'))
+saved = tuple(g.eval('RG.db.session').values()); r = H.boot('Combat() ' + GOLD + 'Sim.now = 2000 Game.money = 1130500 RotationGodDB = { gold = true, session = { money = 1130000, from = 1700000100 } } '); r.execute('Enter(false) Sim.Wait(0.1)'); check('after a reload: the saved session', r.eval('Strip()') == 'Session 5s 0c, Per hour 9s 47c, 31m 40s', r.eval('Strip()'))
+r.execute('Enter(true) Sim.Wait(0.1)'); check('after logging in: a new one', r.eval('Strip()').startswith('Session 0c, Per hour -, 0m 0'), r.eval('Strip()'))
+g.execute('Game.money = 1130000 - 25010 Sim.Fire("PLAYER_MONEY") Sim.Wait(1)'); check('spent more than made: minus', g.eval('Strip()').startswith('Session -2g 50s 10c, Per hour -8g '), g.eval('Strip()'))
+g.execute('RotationGodGoldReset:Click() Sim.Wait(0.1)'); check('reset', g.eval('Strip()') == 'Session 0c, Per hour -, 0m 00s', g.eval('Strip()'))
+g.execute('Sim.now = Sim.now + 7265 Sim.Wait(1)'); check('hours', g.eval('Strip()').endswith(', 2h 01m'), g.eval('Strip()'))
+g.execute('GetMoney = function() return Hidden(5) end Sim.Wait(2)'); check('hidden money: no errors', True)
+g = gold('', True, 'hunter', 'Marks'); check('hunter has it too', g.eval('Strip()') != ''); m = H.boot('Game.class = { "Mage", "MAGE", 8 } ' + GOLD + 'RotationGodDB = { gold = true } '); m.execute('Enter(true) Sim.Wait(0.1) RotationGodMinimapButton:Click()'); check('and classes without a rotation', m.eval('Strip()') != '')
+g = gold(); g.execute('local p = RotationGodGold p.StopMovingOrSizing = function(s) s:ClearAllPoints() s:SetPoint("TOP", UIParent, "TOP", 200, -100) end p._scripts.OnDragStop(p)'); check('stays where it was dragged', tuple(g.eval('RG.db.goldAt').values()) == (200, -100)); g.execute('RG.ResetPlace()'); check('gold strip: reset position', g.eval('RG.db.goldAt') is None)
+for loaded in ('true', 'false'):
+    for money in (0, 5, 116635, 98765432, -98765432):
+        g = gold(); g.execute('Sim.fontsLoaded = %s RotationGodGoldReset:Click() Sim.now = Sim.now + 4000 Game.money = 1130000 + %d Sim.Wait(1.1) Sim.fontsLoaded = true' % (loaded, money))
+        bad = g.eval("""(function() local f, out = RotationGodGold, "" local l, _, r = Rect(f) local at, row = l + 4, {} for _, s in ipairs(f.groups) do row[#row + 1] = s.label for _, p in ipairs(s.parts) do if p._text ~= "" then row[#row + 1] = p end end end row[#row + 1] = f.clock row[#row + 1] = RotationGodGoldReset
+            for _, t in ipairs(row) do local a, _, b = Rect(t) if a < at - 0.5 then out = out .. " " .. (t._text or "reset") end at = b end if at > r + 0.5 then out = out .. " outside" end return out end)()"""); check('gold strip: nothing overlaps, %d, font loaded %s' % (money, loaded), bad == '', bad)
+if len(sys.argv) > 1: g = gold(); g.execute('Sim.fontsLoaded = true Sim.now = Sim.now + 1102 Game.money = 1130000 + 116635 Sim.Wait(1)'); H.shot(g, sys.argv[1] + '/gold.png', (420, 0, 860, 40))
+
 # Poisons: a small window of its own
 BLADES = 'Game.gear = { [16] = 60, [17] = 61 } Game.poison = { [0] = 1800, [1] = 1800 } Game.resting = false IsResting = function() return Game.resting end C_Item.GetWeaponEnchantInfo = function(slot) if Game.secret then return { { hasEnchant = Hidden(true), timeLeft = Hidden(5) } } end local left = (Game.poison[slot] or 0) - (Sim.now - 100) if left <= 0 then return {} end return { { hasEnchant = true, timeLeft = left * 1000, charges = 0 } } end '
 def pois(lua, more=''):
@@ -495,14 +522,14 @@ EDGES = '''(function() local win, k = RotationGodSettings, %s local out, n = {},
     for _, o in ipairs(DrawList()) do if o.kind == "tex" and o.file:find("ui_") then n = n + 1 for _, v in ipairs({ o.l * k, o.t * k, o.r * k, o.b * k }) do if math.abs(v - math.floor(v + 0.5)) > 0.02 then out[#out + 1] = o.file:match("ui_%%S+") .. " " .. v end end end end
     return n > 50 and table.concat(out, ", ", 1, math.min(6, #out)) or "nothing drawn" end)()'''
 for wide, high, scale, want in ((2560, 1600, 1, 'ui_%S+_20'), (1280, 800, 1, '_10'), (1920, 1200, 1, '_15'), (3840, 2400, 1, '_30'), (2560, 1600, 0.7, '_15'), (1366, 854, 0.64, '_10')):
-    for game, names_ in (('rogue', ('Rotation', 'Look', 'Alerts', 'Talents')), ('hunter', ('Rotation', 'Look', 'Alerts', 'Talents'))):
+    for game, names_ in (('rogue', ('Rotation', 'Look', 'Extras', 'Talents')), ('hunter', ('Rotation', 'Look', 'Extras', 'Talents'))):
         lua = H.boot('Sim.wide, Sim.tall, UIParent._scale = %d, %d, 1 %s' % (wide, high, 'Subtlety()' if game == 'rogue' else 'Weave()'), game); lua.execute('UIParent.GetEffectiveScale = function() return %g end UIParent.GetHeight = function() return 800 / %g end UIParent.GetWidth = function() return 1280 / %g end RotationGodMinimapButton:Click()' % (scale, scale, scale))
         for one in names_:
             lua.execute(TAB % one); bad = lua.eval(EDGES % (high / 800)); check('whole pixels: %dx%d at %g, %s, %s' % (wide, high, scale, game, one), bad == '', bad)
         l, b, r, t = lua.eval('Rect(RotationGodSettings)'); check('fits the screen: %dx%d at %g, %s' % (wide, high, scale, game), l >= 0 and b >= 0 and r <= 1280 and t <= 800, (l, b, r, t))
 for game, spec in (('rogue', 'Subtlety'), ('hunter', 'Marks')):
     lua = H.boot(spec + '() Game.items[5140] = 20 ', game); lua.execute('Sim.fontsLoaded = true RotationGodMinimapButton:Click()')
-    for one in ('Rotation', 'Look', 'Alerts', 'Talents'):
+    for one in ('Rotation', 'Look', 'Extras', 'Talents'):
         lua.execute(TAB % one); shown = lua.eval('(function() local n = "" for _, p in ipairs(RotationGodSettings.pages) do if p._shown then n = n .. p.name end end return n end)()'); check(game + ' tab: ' + one, shown == one, shown)
         clash = lua.eval('''(function() local out = {} for _, f in ipairs(Sim.frames) do if f._points and f._w == 368 and f._h == 36 then local name, l0, _, r0 = f._children[#f._children], Rect(f)
             local _, _, nr = Rect(name) for _, o in ipairs(Sim.frames) do if o._parent == f and o._shown then local ol = Rect(o) if ol < nr + 4 then out[#out + 1] = name:GetText() end end end end end return table.concat(out, ", ") end)()'''); check(game + ' ' + one + ': no label under its control', clash == '', clash)

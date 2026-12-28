@@ -243,7 +243,7 @@ local function placeNote()
     end
 end
 function RG.PlaceNote() if note then placeNote() end end
-function RG.ResetPlace() RG.db.at, RG.db.noteAt, RG.db.pickAt = nil, nil, nil place() placeNote() if RG.PickLock then RG.PickLock() end end
+function RG.ResetPlace() RG.db.at, RG.db.noteAt, RG.db.pickAt, RG.db.goldAt = nil, nil, nil, nil place() placeNote() if RG.PickLock then RG.PickLock() end RG.Gold() end
 
 -- Seconds left on the poison: 0 when there is none, nil when there is no weapon or the game won't say.
 local function poisonLeft(hand, now)

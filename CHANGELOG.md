@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.9.0
+
+- **Gold tracker:** a thin strip for the top of your screen with the gold you made this session, how much that is an hour, and the time. The arrow starts a new session. Off by default: switch it on under Extras. Works for every class.
+- The Alerts tab is now called **Extras**.
+
+**Known limits**
+
+- Tested in a simulation so far, not in the game.
+- It's the change in your purse, so repairs, shopping and mail count too, not just loot.
+- A session starts when you log in, and a reload goes on with it.
+
 ## 0.8.0
 
 - **Pick Lock button for rogues:** it shows up when a locked box in your bags can be picked with your skill. One click picks the lock, the next one opens the box. Drag it where you want it, or switch it off under Alerts.
