@@ -92,10 +92,11 @@ local function picture(key)
 end
 
 ---------------------------------------------------------------------------------- poisons
--- A small window of its own, one row for each weapon without a poison or with one about to run out.
+-- A small window of its own: a row for each weapon without a poison or with one about to run out, and one for Flash Powder.
 local HANDS = { { slot = 0, gear = 16, name = "Main hand" }, { slot = 1, gear = 17, name = "Off hand" } }
 local LOW = 180                                     -- seconds
 local WEAPON, FISHING = 2, 20
+local POWDER, FEW = 5140, 5
 local note, rows, lastLook = nil, {}, -10
 
 local function placeNote()
@@ -170,8 +171,12 @@ local function updateNote(now, force)
             if left and left <= 0 then put(hand.name, "No poison", 0.937, 0.447, 0.447)
             elseif left and left < LOW then put(hand.name, left < 60 and "Under 1 min" or ("%d min left"):format(math.ceil(left / 60)), 0.949, 0.722, 0.353) end
         end
+        -- Vanish takes one.
+        local powder = RG.Tracker.model.known.vanish and Ask("C_Item.GetItemCount", POWDER)
+        if powder == 0 then put("Flash Powder", "None", 0.937, 0.447, 0.447)
+        elseif powder and powder < FEW then put("Flash Powder", powder .. " left", 0.949, 0.722, 0.353) end
         -- Something to drag while the settings are open.
-        if used == 0 and moving then put("Poisons", "All good", 0.259, 0.788, 0.576) end
+        if used == 0 and moving then put("Reminders", "All good", 0.259, 0.788, 0.576) end
     end
     for i, f in ipairs(rows) do f:SetShown(i <= used) end
     note:SetSize(174, math.max(1, used) * 30 - 4)

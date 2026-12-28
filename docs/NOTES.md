@@ -93,3 +93,4 @@ Confirmed in game with 0.2.12 (Scholomance, Death Mark build): four bosses remem
 A small window under the icons, dragged on its own while the settings are open (`RotationGodDB.poisonAt`). One row for each weapon without a poison or with less than 3 minutes left. Not while resting, dead, below level 20, or with the icons hidden.
 - Read with `C_Item.GetWeaponEnchantInfo` (0 main hand, 1 off hand; `timeLeft` in milliseconds, as the game's own buff frame uses it). If a fight hides it, the last reading counts down. Any temporary weapon coating counts, sharpening stones too. Not confirmed in game.
 - Vanish is not suggested without a Flash Powder (item 5140) in the bags.
+- 0.2.14: also a row for Flash Powder, at none or fewer than 5, once you know Vanish.
