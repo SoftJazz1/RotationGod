@@ -59,9 +59,10 @@ end
 local function useSlice(s) return T(s, "improvedSliceAndDice") >= 3 end
 -- s.noBleed: the enemy is immune to bleeds. Then Garrote, Rupture and what only serves them are out.
 local function openWounds(s) return not s.noBleed and (T(s, "bloodSplatter") > 0 or T(s, "hemorrhage") > 0) end
+-- Ours: Ghostly Strike with the big cooldowns, so on bosses only unless set otherwise. If you use it yourself, Garrote follows.
 -- s.bleedDoubt: others like this one were immune. Rupture is the cheap test. Ghostly Strike for a Garrote waits until a bleed held.
 local function noSetup(s)
-    return s.known.hemorrhage and (s.noBleed or s.bleedDoubt and Debuff(s, "garrote") == 0 and Debuff(s, "rupture") == 0)
+    return s.known.hemorrhage and (not s.big or s.noBleed or s.bleedDoubt and Debuff(s, "garrote") == 0 and Debuff(s, "rupture") == 0)
 end
 local function marks(s) return s.known.deathMark or false end
 local function eurekaNow(s)

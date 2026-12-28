@@ -139,6 +139,8 @@ From a 0.9.2 report (Scholomance): Ghostly Strike was suggested on enemies the p
 - While one of the sort was immune that day and this enemy hasn't bled yet: no Ghostly Strike and no Vanish for Garrote. Rupture (25) is the test. A Garrote from Stealth still counts as one.
 - Only for builds with Hemorrhage. Not on bosses.
 
+0.9.4, asked for by the player: with Hemorrhage, Ghostly Strike follows the big cooldowns setting. Saving energy for it stops as well. The doubt rule above now only matters with big cooldowns on always.
+
 ## Hunter (0.6.0)
 
 Sources: WoWSims Forever 98b4a38, `ui/specs/hunter/dps/apls` (turret, turret_hawk, normal_weave, melee) and `sim/hunter`. Tested in the simulator and in the stand-in game, not yet in the real one.

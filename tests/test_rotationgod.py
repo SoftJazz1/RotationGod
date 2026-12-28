@@ -45,7 +45,7 @@ for points in ('false', 'true'):
 # A new enemy
 for hidden in ('', HIDDEN % 'false'):
     tag = ' (hidden)' if hidden else ''
-    lua = start('Subtlety', hidden, 'normal'); lua.execute('One = Game.target Follow(12)')
+    lua = start('Subtlety', hidden + 'RotationGodDB = { cooldowns = "always" } ', 'normal'); lua.execute('One = Game.target Follow(12)')
     check('debuffs up on the first' + tag, lua.eval('RG.Engine.Debuff(RG.Tracker.model, "garrote") > 0'))
     lua.execute('Game.cp = 5 Two = Enemy("normal") Target(Two) Game.energy = 100 Sim.Wait(1.1)')
     check('new enemy starts clean' + tag, lua.eval('RG.Engine.Debuff(RG.Tracker.model, "garrote") == 0 and RG.Engine.Debuff(RG.Tracker.model, "rupture") == 0'))
@@ -107,13 +107,21 @@ lua.execute('Game.combat = false Mob = Enemy("elite") Target(Mob) Game.energy = 
 check('your own bleed that works turns them back on', pull(lua, '') > 0)
 # A sort where some were immune: no Ghostly Strike until a bleed held
 def mixed(more='', setup=''):
-    lua = start('Subtlety', HIDE + setup); pull(lua, 'Mob.immune = true'); pull(lua, 'Mob.immune = true')
+    lua = start('Subtlety', HIDE + 'RotationGodDB = { cooldowns = "always" } ' + setup); pull(lua, 'Mob.immune = true'); pull(lua, 'Mob.immune = true')
     lua.execute('for _, s in pairs(RotationGodDB.sorts.seen) do for _, l in pairs(s) do l.last = "bled" end end Game.cp = 0 Game.cd = {} Game.bleeds = 0 Mob = Enemy("elite") %s Target(Mob) Game.combat = true Game.stealth = false Game.energy = 100 Sim.Wait(1.2)' % more); return lua
 lua = mixed('Mob.immune = true'); check('doubt: not taken for immune, but in doubt', lua.eval('RG.Tracker.model.noBleed == false and RG.Tracker.model.bleedDoubt == true')); check('doubt: no Ghostly Strike in the row', 'GhostlyStrike' not in lua.eval('Shown()'), lua.eval('Shown()'))
 n = names(follow(lua, 40)); check('doubt, immune: one Rupture, never Ghostly Strike', lua.eval('Game.bleeds') == 1 and 'Rupture' in n and not {'GhostlyStrike', 'Garrote'} & set(n), n)
 lua = mixed(); n = names(follow(lua, 40)); check('doubt, bleeds: Ghostly Strike and Garrote after Rupture held', 'Rupture' in n and 'GhostlyStrike' in n[n.index('Rupture'):] and 'GhostlyStrike' not in n[:n.index('Rupture')] and 'Garrote' in n, n); check('and the doubt is gone', lua.eval('RG.Tracker.model.bleedDoubt') is False)
 lua = mixed('Mob.level = 56'); check('no doubt about another sort', 'GhostlyStrike' in lua.eval('Shown()'), lua.eval('Shown()'))
 lua = mixed(); lua.execute('Sim.Fire("ENCOUNTER_START") Sim.Wait(0.3)'); check('no doubt on a boss', lua.eval('RG.Tracker.model.bleedDoubt') is False)
+# Ghostly Strike goes with the big cooldowns
+for tag, hide in (('', ''), (' (hidden)', HIDE)):
+    own = start('Subtlety', hide, 'elite'); own.execute('Game.stealth = false Game.combat = true Game.energy = 100 Sim.Wait(0.2)'); n = names(follow(own, 60)); gaps = 'Hemorrhage' in n and 'DeathMark' in n and len(n) > 15
+    check('not a boss: no Ghostly Strike, and no waiting for it' + tag, 'GhostlyStrike' not in n and gaps, n)
+    own = start('Subtlety', hide, 'elite'); own.execute('Game.stealth = false Game.combat = true Game.energy = 100 Sim.Wait(0.2) Press("GhostlyStrike") Game.energy = 100 Sim.Wait(1.1)')
+    check('used by hand: Garrote next' + tag, own.eval('Shown()').startswith('Garrote'), own.eval('Shown()'))
+    n = names(follow(start('Subtlety', hide), 60)); check('boss: Ghostly Strike' + tag, 'GhostlyStrike' in n, n)
+    n = names(follow(start('Subtlety', hide + 'RotationGodDB = { cooldowns = "never" } '), 60)); check('never: not on a boss either' + tag, 'GhostlyStrike' not in n, n)
 # Bosses are remembered by room
 ROOM = 'Game.room = "Hall" IsInInstance = function() return true, "party" end UnitIsBossMob = function() return false end GetSubZoneText = function() return Game.room end UnitExists = (function(e) return function(x) if x:find("^boss") then return false end return e(x) end end)(UnitExists) C_InstanceEncounter = nil '
 def again(room, level=60): room.execute('Game.combat = false Game.cd = {} Mob = Enemy("elite") Mob.level = %d Target(Mob) Game.stealth = true Sim.Wait(8)' % level); return 'Premeditation' in room.eval('Shown()')

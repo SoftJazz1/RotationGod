@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.9.4
+
+- **Ghostly Strike:** with Hemorrhage, it's now suggested along with your big cooldowns, so on bosses only by default. If you use it yourself on anything else, Garrote is suggested next, unless the enemy is known to be immune.
+
+**Known limits**
+
+- Tested in a simulation so far, not in the game.
+- Set big cooldowns to always, and Ghostly Strike is suggested on everything again, with the immunity check from 0.9.3.
+
 ## 0.9.3
 
 - **Bleed immunity:** in dungeons, once one enemy was immune, Ghostly Strike is no longer suggested on others like it. It comes back on an enemy that your Rupture or Garrote worked on.
