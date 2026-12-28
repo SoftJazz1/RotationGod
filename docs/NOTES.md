@@ -120,3 +120,7 @@ From a 0.4.0 report (Stratholme): one boss fight announced, eight elites taken f
 ## Only the start signal counts (0.4.2)
 
 A 0.4.1 report (Stratholme, right after a reload): no ENCOUNTER_START, but IsEncounterInProgress said yes on a plain level 57 elite. That question is no longer used, only shown in the report ("game claims one"). Price: after a /reload in the middle of a boss fight, a boss that neither UnitIsBossMob nor a boss frame marks isn't known until the next pull.
+
+## Mark on the energy bar (0.5.0)
+
+A thin line where the big icon's ability has enough energy: its cost (discounts included) over the last readable maximum. None for abilities without a cost. It doesn't read the energy, so it works while that is hidden. Not confirmed in game.

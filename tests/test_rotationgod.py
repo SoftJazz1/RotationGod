@@ -321,6 +321,14 @@ m = start('Subtlety', HIDDEN % 'false'); m.execute('EB = ' + BARS + ' Follow(5)'
 for grow in ('RIGHT', 'LEFT', 'UP', 'DOWN'):
     m = start('Subtlety', BLADES + 'Game.poison = {} RotationGodDB = { grow = "%s" } ' % grow); m.execute('EB = ' + BARS + ' Sim.Wait(0.7)')
     clear = m.eval('(function() local l, b, r, t = Rect(EB) local L, B, R, T = Rect(RotationGodPoisons) local l2, b2, r2, t2 = Rect(RotationGodBar) return t <= b2 and (T <= b or B >= t) end)()'); check('energy bar clear of icons and reminders: ' + grow, clear)
+AT = '(function() local l, b, r, t = Rect(EB.mark) local L, B, R, T = Rect(EB) return EB.mark._shown and ((l + r) / 2 - L - 1) / (R - L - 2) * RG.Tracker.model.maxEnergy or -1 end)()'
+for hidden in ('', HIDDEN % 'false'):
+    for most in (100, 110):
+        m = start('Subtlety', hidden + 'Game.max = %d ' % most); m.execute('EB = ' + BARS + ' Press("Stealth") Sim.Wait(0.3)'); seen, wrong = set(), []
+        for _ in range(60):
+            m.execute('Follow(0.4)'); key, cost, at = m.eval('RG.plan[1].key'), m.eval('RG.plan[1].cost'), m.eval(AT); seen.add(cost)
+            if abs(at - (cost or -1)) > 0.6: wrong.append((key, cost, at))
+        check('mark at the cost of the big icon, max %d%s' % (most, ', hidden' if hidden else ''), not wrong and len(seen) > 2, (seen, wrong[:5]))
 # How much work it is: a minute of fighting, drawn and planned ten times a second
 t = time.time(); lua = start('Subtlety', HIDDEN % 'true'); follow(lua, 60); ms = (time.time() - t) * 1000 / 60; check('light enough', ms < 40, ms)
 if len(sys.argv) > 1:
@@ -329,7 +337,7 @@ if len(sys.argv) > 1:
     lua = start('Subtlety', 'Game.bars = { [16511] = { 3 }, [1329549] = { 62 }, [11290] = { 1 }, [1325758] = { 5 } } Game.keys = { ACTIONBUTTON1 = "1", ACTIONBUTTON3 = "3", ACTIONBUTTON5 = "R", MULTIACTIONBAR1BUTTON2 = "SHIFT-E" } ')
     follow(lua, 4); H.shot(lua, out + '/bar.png', (480, 520, 800, 660)); lua.execute('RotationGodMinimapButton:Click()'); H.shot(lua, out + '/settings.png', (480, 20, 1180, 790)); H.shot(lua, out + '/minimap.png', (1080, 0, 1280, 200))
     for i, (cp, more) in enumerate(((3, ''), (5, ''), (4, 'RG.Set("grow", "LEFT")'), (2, 'RG.Set("grow", "UP")'), (4, 'RG.Set("grow", "DOWN")'))):
-        lua = start('Subtlety', BLADES + 'Game.poison = { [1] = 110 } '); lua.execute('Game.cp = %d %s Game.energy = 55 Sim.Wait(1)' % (cp, more)); H.shot(lua, out + '/moon%d.png' % i, (500, 420, 780, 740))
+        lua = start('Subtlety', BLADES + 'Game.poison = { [1] = 110 } '); lua.execute('Game.cp = %d %s Game.stealth = false Game.combat = true Game.energy = 20 Sim.Wait(1)' % (cp, more)); H.shot(lua, out + '/moon%d.png' % i, (500, 420, 780, 740))
     lua = start('Subtlety', BLADES + 'Game.poison = { [1] = 110 } Game.items[5140] = 0 '); lua.execute('Sim.Wait(1)'); H.shot(lua, out + '/poisons.png', (480, 520, 800, 700))
     lua = start('Combat', 'RotationGodDB = { spec = 3, build = "deathmark" } '); lua.execute('RotationGodMinimapButton:Click()'); H.shot(lua, out + '/settings2.png', (480, 20, 1180, 790))
     lua = start('Combat', 'Build("00530320201-3200132202012") Game.free = 13 Game.talents[14079] = 2 RotationGodDB = { spec = 2, build = "sinister" } '); lua.execute('OpenTalents()'); H.shot(lua, out + '/talents.png', (30, 40, 1250, 780))

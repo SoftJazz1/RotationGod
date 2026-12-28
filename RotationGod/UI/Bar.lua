@@ -98,6 +98,16 @@ local function buildEnergy()
     power.fill:SetStatusBarColor(0.93, 0.80, 0.33, 1)
     power.text = power.fill:CreateFontString(nil, "OVERLAY")
     power.text:SetTextColor(0.93, 0.80, 0.33, 1)
+    -- Where the big icon's ability has enough. Sticks out a little and has a dark rim, to show on the fill and beside it.
+    power.rim = power.fill:CreateTexture(nil, "OVERLAY", nil, 1)
+    power.rim:SetTexture(WHITE)
+    power.rim:SetVertexColor(0.067, 0.071, 0.094, 1)
+    power.mark = power.fill:CreateTexture(nil, "OVERLAY", nil, 2)
+    power.mark:SetTexture(WHITE)
+    power.mark:SetVertexColor(0.945, 0.953, 0.969, 1)
+    power.rim:SetPoint("CENTER", power.mark, "CENTER", 0, 0)
+    power.rim:Hide()
+    power.mark:Hide()
     local smooth = Enum and Enum.StatusBarInterpolation and Enum.StatusBarInterpolation.ExponentialEaseOut
     power:SetScript("OnUpdate", function()
         -- Never looked at here: both may be hidden.
@@ -106,6 +116,17 @@ local function buildEnergy()
         if smooth then power.fill:SetValue(UnitPower("player", kind), smooth) else power.fill:SetValue(UnitPower("player", kind)) end
         power.text:SetText(UnitPower("player", kind))
     end)
+end
+-- From the ability's cost and the last maximum the game told, never from the energy itself.
+local function drawMark(step)
+    if not power then return end
+    local cost, most = step and step.cost or 0, RG.Tracker.model.maxEnergy
+    local on = cost > 0 and cost <= most
+    power.mark:SetShown(on)
+    power.rim:SetShown(on)
+    if not on then return end
+    power.mark:ClearAllPoints()
+    power.mark:SetPoint("CENTER", power, "LEFT", 1 + (power:GetWidth() - 2) * cost / most, 0)
 end
 local function placeEnergy()
     if not power then buildEnergy() end
@@ -116,6 +137,8 @@ local function placeEnergy()
     -- The number stands beside the bar, on the far end from the big icon.
     local number = 26
     power:SetSize(math.max(wide, db.size * 1.9) - inset - number, tall)
+    power.mark:SetSize(2, tall + 4)
+    power.rim:SetSize(4, tall + 6)
     power:ClearAllPoints()
     if db.grow == "LEFT" then power:SetPoint("TOPRIGHT", bar, "BOTTOMRIGHT", -inset, -5)
     elseif db.grow == "DOWN" then power:SetPoint("TOP", bar, "BOTTOM", -number / 2, -5)
@@ -327,6 +350,7 @@ function RG.Update(now)
     if not wanted() then bar:Hide() RG.plan = nil return end
     RG.plan = RG.Engine.Plan(RG.class, state, RG.db.upcoming + 1)
     draw(RG.plan)
+    drawMark(RG.plan[1])
     drawMoon(state.cp or 0)
     bar:Show()
 end

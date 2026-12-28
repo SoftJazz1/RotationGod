@@ -83,7 +83,7 @@ function Engine.Plan(class, state, count)
         local key = Engine.Now(class, s)
         if key then
             -- ready: how long its cooldown still runs from now, counting an earlier use in this plan.
-            plan[#plan + 1] = { key = key, wait = s.t - start, ready = math.max(0, (s.cd[key] or 0) - start) }
+            plan[#plan + 1] = { key = key, cost = Engine.Cost(class, s, key), wait = s.t - start, ready = math.max(0, (s.cd[key] or 0) - start) }
             Engine.Cast(class, s, key)
         else
             Engine.Pass(s, STEP)
