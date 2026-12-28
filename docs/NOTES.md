@@ -141,6 +141,12 @@ From a 0.9.2 report (Scholomance): Ghostly Strike was suggested on enemies the p
 
 0.9.4, asked for by the player: with Hemorrhage, Ghostly Strike follows the big cooldowns setting. Saving energy for it stops as well. The doubt rule above now only matters with big cooldowns on always.
 
+## Prices that stuck (0.9.5)
+
+A 0.9.2 report had Hemorrhage 35, Sinister Strike 45 and Garrote 50. A 0.9.4 report of the same build had 30, 40 and 30: exactly Improved Sinister Strike (5) and Dirty Deeds (20). Since 0.9.1 the highest price seen counted as the full one, and nothing could lower it again. Likely cause, not confirmed: at login the game answers before the talents count. Changing talents within the same totals would do it too.
+- A lower price that holds for 15 seconds, and through an ability with a cost (that would use up Poised), is now the full price. Boot Knife's discount lasts 10 and is left out.
+- Ghostly Strike was suggested on none of the 60 casts listed in the 0.9.4 report, ordinary enemies and a boss fight.
+
 ## Hunter (0.6.0)
 
 Sources: WoWSims Forever 98b4a38, `ui/specs/hunter/dps/apls` (turret, turret_hawk, normal_weave, melee) and `sim/hunter`. Tested in the simulator and in the stand-in game, not yet in the real one.

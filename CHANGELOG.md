@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.9.5
+
+- **Fixed:** the addon could get stuck on a price that was too high, from before your talents counted. It then suggested abilities a little too late, and the energy line sat too far right. It now corrects itself once a lower price has held for 15 seconds and through one of your abilities.
+
+**Known limits**
+
+- Tested in a simulation so far, not in the game.
+
 ## 0.9.4
 
 - **Ghostly Strike:** with Hemorrhage, it's now suggested along with your big cooldowns, so on bosses only by default. If you use it yourself on anything else, Garrote is suggested next, unless the enemy is known to be immune.

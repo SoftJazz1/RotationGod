@@ -200,6 +200,10 @@ local function readPower(now)
     model.cp = owner == current and points or 0
 end
 
+-- A price that stays lower this long, and through an ability of yours, is no discount, but the full price:
+-- talents can count late after a login, or change. (Poised lasts as long as you stand there, but one ability uses it up.)
+local STAYS = 15
+local lower = {}
 local function readCosts()
     model.live = model.live or {}
     for key, id in pairs(model.spell) do
@@ -209,6 +213,10 @@ local function readCosts()
         if cost and model.cost[key] and cost < model.cost[key] then RG.db.livePrices = true end
         -- Short discounts come and go. The full price is the highest one seen.
         if cost and cost > (model.cost[key] or 0) then model.cost[key] = cost end
+        local low = lower[key]
+        if not cost or cost == model.cost[key] or RG.class.spells[key].finisher and model.buff.bootKnife then lower[key] = nil
+        elseif not low or low.cost ~= cost or low.id ~= id then lower[key] = { cost = cost, id = id, since = model.t }
+        elseif model.t - low.since >= STAYS and (last.paid or 0) > low.since and model.t - last.paid > 0.5 then model.cost[key], lower[key] = cost, nil end
         if RG.class.spells[key].cast then
             local info = Ask("C_Spell.GetSpellInfo", id)
             local ms = type(info) == "table" and Plain(info.castTime)
@@ -677,6 +685,7 @@ local function onCast(id)
     pending = class.points and current and spell.cost and { key = key, t = now, enemy = current, before = model.cp, finisher = spell.finisher, builder = spell.points and not spell.finisher and key ~= "shank",
         debuff = {}, slice = model.buff.sliceAndDice, ghostly = model.buff.ghostly } or nil
     if pending then for k, v in pairs(current.debuff) do pending.debuff[k] = v end end
+    if spell.cost then last.paid = now end
     last.t, last.energy, last.points, last.at[key] = now, Tracker.energyRead, Tracker.pointsRead, now
     Engine.Cast(class, model, key, true)
     points, owner = model.cp, current
