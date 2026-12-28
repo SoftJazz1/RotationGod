@@ -101,13 +101,14 @@ local note, rows, lastLook = nil, {}, -10
 
 local function placeNote()
     note:ClearAllPoints()
-    local at = RG.db.poisonAt
-    if type(at) == "table" and tonumber(at[1]) and tonumber(at[2]) then note:SetPoint("CENTER", UIParent, "CENTER", at[1], at[2])
+    -- Held by its top corner, so it stays put as rows come and go.
+    local at = RG.db.noteAt
+    if type(at) == "table" and tonumber(at[1]) and tonumber(at[2]) then note:SetPoint("TOPLEFT", UIParent, "CENTER", at[1], at[2])
     elseif RG.db.grow == "DOWN" then note:SetPoint("BOTTOMLEFT", bar, "TOPLEFT", 0, 10)
     else note:SetPoint("TOPLEFT", bar, "BOTTOMLEFT", 0, -10) end
 end
 function RG.PlaceNote() if note then placeNote() end end
-function RG.ResetPlace() RG.db.at, RG.db.poisonAt = nil, nil place() placeNote() end
+function RG.ResetPlace() RG.db.at, RG.db.noteAt = nil, nil place() placeNote() end
 
 -- Seconds left on the poison: 0 when there is none, nil when there is no weapon or the game won't say.
 local function poisonLeft(hand, now)
@@ -180,7 +181,8 @@ local function updateNote(now, force)
     end
     for i, f in ipairs(rows) do f:SetShown(i <= used) end
     note:SetSize(174, math.max(1, used) * 30 - 4)
-    note:EnableMouse(moving)
+    -- Clicks go through it in a fight. Otherwise it can be dragged.
+    note:EnableMouse(moving or not RG.Tracker.model.combat)
     note:SetShown(used > 0)
 end
 
@@ -260,9 +262,8 @@ RG.OnStart(function()
     note:SetScript("OnDragStart", function(self) self:StartMoving() end)
     note:SetScript("OnDragStop", function(self)
         self:StopMovingOrSizing()
-        local x, y = self:GetCenter()
         local mx, my = UIParent:GetCenter()
-        RG.db.poisonAt = { x - mx, y - my }
+        RG.db.noteAt = { self:GetLeft() - mx, self:GetTop() - my }
         placeNote()
     end)
     placeNote()

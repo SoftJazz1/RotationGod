@@ -234,7 +234,7 @@ local function build()
     end
     switch("Key bindings", "Shows which key each one is on.", "keys", y) down(RG.class and RG.class.builds and 38 or 42)
     if RG.class and RG.class.builds then talentRows(y) down(80) end
-    local tip = label(window, "Drag the icons or the reminder to move them.", 11, C.secondary)
+    local tip = label(window, "Drag the icons to move them while this is open.", 11, C.secondary)
     tip:SetPoint("TOPLEFT", window, "TOPLEFT", PAD, y) down(24)
     local report = button(window, 92, 26, "Copy report", showReport)
     report:SetPoint("TOPLEFT", window, "TOPLEFT", PAD, y)

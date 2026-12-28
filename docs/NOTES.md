@@ -94,3 +94,4 @@ A small window under the icons, dragged on its own while the settings are open (
 - Read with `C_Item.GetWeaponEnchantInfo` (0 main hand, 1 off hand; `timeLeft` in milliseconds, as the game's own buff frame uses it). If a fight hides it, the last reading counts down. Any temporary weapon coating counts, sharpening stones too. Not confirmed in game.
 - Vanish is not suggested without a Flash Powder (item 5140) in the bags.
 - 0.2.14: also a row for Flash Powder, at none or fewer than 5, once you know Vanish.
+- 0.2.15: it can be dragged whenever you are out of combat, not only with the settings open. Kept by its top corner (`noteAt`).
