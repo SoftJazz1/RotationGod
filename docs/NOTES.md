@@ -81,3 +81,7 @@ From a 0.2.9 report (Death Mark build, dungeon): IMMUNE came twice, on two enemi
 - Before the pull, an elite two levels above you in a dungeon or raid counts as likely a boss, for the opening Premeditation and for one bleed try only. Dungeon bosses below that level are still missed.
 - Bleeds follow the last result of a sort instead of the majority: in mixed groups the majority kept suggesting them.
 - Preparation follows the simulator: Ghostly Strike, Premeditation and Shank all on cooldown. A fight of 28 seconds never got there.
+
+0.2.12, from a 0.2.11 report (Scholomance): Premeditation was missing before Lorekeeper Polkelt; both bosses of the run are plain level 60 elites. The class of a unit is hidden there too (`nil` in the sort), so a sort is map, rank, power and level.
+- The target within 5 seconds of ENCOUNTER_START is remembered by sort, level and `GetSubZoneText` (`RotationGodDB.bosses`). Next time, one like it in that room gets the opening Premeditation, and so may trash like it there. Not confirmed in game: that the room's name is readable in dungeons.
+- Confirmed in game with 0.2.11: Premeditation suggested and used at a boss, Preparation in a boss fight (0.2.10).

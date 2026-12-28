@@ -432,8 +432,18 @@ local function noteElite(by)
         tostring(Ask("UnitIsBossMob", "target") or false), tostring(fightingBoss()), tostring(frame or false), by or "not a boss"))
     if #Tracker.elites > 15 then table.remove(Tracker.elites, 1) end
 end
+-- Where a boss stood and what the game tells about it, so it's known before the pull next time.
+local learn = 0                                     -- until when your target is taken for the boss of a fight that just began
+local function spot()
+    local kind, level = sort()
+    return kind and ("%s:%s:%s"):format(kind, tostring(level), Ask("GetSubZoneText") or "")
+end
 function isBoss()
     local by = bossBy()
+    if by and GetTime() < learn then
+        local here = spot()
+        if here then RG.db.bosses[here], learn = true, 0 end
+    end
     if by and current and not current.boss then
         current.boss = by
         Tracker.bosses[by] = (Tracker.bosses[by] or 0) + 1
@@ -441,12 +451,13 @@ function isBoss()
     noteElite(by)
     return by ~= nil
 end
--- Before the pull the game doesn't say who is a boss. In a dungeon or raid, an elite two levels above you is likely one.
+-- Before the pull the game doesn't say who is a boss. In a dungeon or raid, an elite two levels above you is likely one,
+-- and so is one like the boss you fought in that room before.
 function likelyBoss()
     local _, place = Ask("IsInInstance")
     if model.combat or place ~= "party" and place ~= "raid" then return false end
     local kind, level, mine = Ask("UnitClassification", "target"), Ask("UnitLevel", "target"), Ask("UnitLevel", "player")
-    return (kind == "elite" or kind == "rareelite") and level ~= nil and mine ~= nil and (level < 0 or level >= mine + 2)
+    return (kind == "elite" or kind == "rareelite") and level ~= nil and mine ~= nil and (level < 0 or level >= mine + 2 or RG.db.bosses[spot() or ""] or false)
 end
 
 function Tracker.Read()
@@ -510,7 +521,7 @@ events:SetScript("OnEvent", function(_, event, unit, what, spell, _, school)
     elseif event == "NAME_PLATE_UNIT_ADDED" then
         local plate = Ask("C_NamePlate.GetNamePlateForUnit", unit)
         if plate then plateCount = plateCount + 1 plates[plate] = plateCount end
-    elseif event == "ENCOUNTER_START" then encounter = true Tracker.fights = Tracker.fights + 1
+    elseif event == "ENCOUNTER_START" then encounter, learn = true, GetTime() + 5 Tracker.fights = Tracker.fights + 1
     elseif event == "ENCOUNTER_END" or event == "PLAYER_ENTERING_WORLD" then encounter = false
     elseif event == "BAG_UPDATE_DELAYED" then Tracker.Items()
     else Tracker.Learn() if RG.RefreshSettings then RG.RefreshSettings() end end

@@ -105,6 +105,15 @@ check('a sort where some bleed: out after the first immune one', got[0] > 0 and 
 check('report lists the sorts', 'last immune' in lua.eval('RG.Report.Text()'))
 lua.execute('Game.combat = false Mob = Enemy("elite") Target(Mob) Game.energy = 100 Sim.Wait(1) Game.stealth = true Sim.Wait(0.3) Press("Garrote") Sim.Wait(2)')
 check('your own bleed that works turns them back on', pull(lua, '') > 0)
+# Bosses are remembered by room
+ROOM = 'Game.room = "Hall" IsInInstance = function() return true, "party" end UnitIsBossMob = function() return false end GetSubZoneText = function() return Game.room end UnitExists = (function(e) return function(x) if x:find("^boss") then return false end return e(x) end end)(UnitExists) C_InstanceEncounter = nil '
+def again(room, level=60): room.execute('Game.combat = false Game.cd = {} Mob = Enemy("elite") Mob.level = %d Target(Mob) Game.stealth = true Sim.Wait(8)' % level); return 'Premeditation' in room.eval('Shown()')
+room = start('Subtlety', HIDE + ROOM, 'elite'); room.execute('Game.target.level = 60'); check('first time: an ordinary elite before the pull', not again(room))
+room.execute('Game.stealth = false Game.combat = true Sim.Fire("ENCOUNTER_START", 1) Sim.Wait(1) Target(Enemy("elite")) Game.target.level = 58 Sim.Wait(1)'); check('one boss learned, not its helpers', room.eval('(function() local n = 0 for k in pairs(RotationGodDB.bosses) do n = n + 1 end return n end)()') == 1)
+room.execute('Sim.Fire("ENCOUNTER_END", 1)'); check('next time: Premeditation first', again(room))
+check('not on another level', not again(room, 58)); room.execute('Game.room = "Stairs"'); check('nor in another room', not again(room))
+check('report lists it', 'boss remembered: ' in room.eval('RG.Report.Text()'))
+room.execute('Game.combat = true Sim.Fire("ENCOUNTER_START", 1) Game.target.kind = "normal" Sim.Wait(6) Target(Enemy("elite")) Sim.Wait(1)'); check('a target picked long after the start is not learned', room.eval('(function() local n = 0 for k in pairs(RotationGodDB.bosses) do n = n + 1 end return n end)()') == 1)
 # Before the pull
 def before(level, where='party', kind='elite', more=''):
     lua = start('Subtlety', 'IsInInstance = function() return true, "%s" end UnitIsBossMob = function() return false end %s' % (where, more), kind); lua.execute('Game.target.level = %d Game.stealth = true Sim.Wait(0.5)' % level); return lua.eval('Shown()')
