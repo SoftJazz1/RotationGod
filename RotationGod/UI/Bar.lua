@@ -224,6 +224,8 @@ local HANDS = { { slot = 0, gear = 16, name = "Main hand" }, { slot = 1, gear = 
 local LOW = 180                                     -- seconds
 local WEAPON, FISHING = 2, 20
 local POWDER, FEW = 5140, 5
+-- Stormwind, Orgrimmar, Ironforge, Thunder Bluff, Darnassus, Undercity: where you buy it.
+local CAPITAL = { [1453] = true, [1454] = true, [1455] = true, [1456] = true, [1457] = true, [1458] = true }
 local note, rows, lastLook = nil, {}, -10
 local updateNote
 
@@ -322,7 +324,9 @@ function updateNote(now, force)
         rows[used].mark:SetVertexColor(r, g, b, 1)
     end
     local red, amber = { 0.937, 0.447, 0.447 }, { 0.949, 0.722, 0.353 }
-    local look = RG.class.reminders and RG.db.poisons and RG.db.shown and (moving or not Ask("IsResting") and not Ask("UnitIsDeadOrGhost", "player"))
+    local on = RG.class.reminders and RG.db.poisons and RG.db.shown and (moving or not Ask("UnitIsDeadOrGhost", "player"))
+    local look = on and (moving or not Ask("IsResting"))
+    local city = on and RG.class.reminders == "rogue" and CAPITAL[Ask("C_Map.GetBestMapForUnit", "player") or 0] or false
     if look and RG.class.reminders == "hunter" then
         local paw = Ask("C_Spell.GetSpellTexture", 883)  -- Call Pet
         local lone = (RG.Tracker.model.talent.loneWolf or 0) > 0
@@ -344,15 +348,16 @@ function updateNote(now, force)
             elseif left and left < 200 then put("Ammo", left .. " left", c[1], c[2], c[3], itemIcon(arrows)) end
         end
         if used == 0 and moving then put("Reminders", "All good", 0.259, 0.788, 0.576) end
-    elseif look and (Ask("UnitLevel", "player") or 0) >= 20 then
-        for _, hand in ipairs(HANDS) do
+    elseif (look or city) and (Ask("UnitLevel", "player") or 0) >= 20 then
+        -- Poisons wait until you leave. Flash Powder is the other way round: it matters most where you can buy it.
+        for _, hand in ipairs(look and HANDS or {}) do
             local left = poisonLeft(hand, now)
             if left and left <= 0 then put(hand.name, "No poison", 0.937, 0.447, 0.447, itemIcon(hand.item))
             elseif left and left < LOW then put(hand.name, left < 60 and "Under 1 min" or ("%d min left"):format(math.ceil(left / 60)), 0.949, 0.722, 0.353, itemIcon(hand.item)) end
         end
         -- Vanish takes one.
         local powder = RG.Tracker.model.known.vanish and Ask("C_Item.GetItemCount", POWDER)
-        local flash = RG.db.flash
+        local flash = RG.db.flash and (city or moving and now < preview)
         if powder == 0 then put("Flash Powder", "None", 0.937, 0.447, 0.447, itemIcon(POWDER), flash)
         elseif powder and powder < FEW then put("Flash Powder", powder .. " left", 0.949, 0.722, 0.353, itemIcon(POWDER), flash)
         -- Just switched on: show what it looks like.

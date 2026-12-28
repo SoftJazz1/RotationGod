@@ -1,6 +1,6 @@
 -- RotationGod only shows icons. It never casts, targets or presses anything.
 local NAME, RG = ...
-RG.VERSION = "0.7.0"
+RG.VERSION = "0.7.1"
 RG.classes = {}
 
 RG.DEFAULTS = {
@@ -22,7 +22,7 @@ RG.DEFAULTS = {
     mark = true,         -- Hunter's Mark
     count = true,        -- Hunter: count enemies for Multi-Shot, Volley and Explosive Trap
     poisons = true,      -- the small window for what ran out: poisons, Flash Powder, pet, ammo
-    flash = true,        -- the Flash Powder reminder pulses
+    flash = true,        -- the Flash Powder reminder pulses in capital cities
     points = true,       -- combo points around the big icon
     energy = true,       -- the energy bar under the icons
     keys = true,         -- key bindings on the icons

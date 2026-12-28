@@ -459,12 +459,18 @@ for game, spec in (('rogue', 'Subtlety'), ('hunter', 'Marks')):
         if len(sys.argv) > 1: lua.execute('Sim.Wait(0.2)'); H.shot(lua, sys.argv[1] + '/new_%s_%s.png' % (game, one), tuple(int(v) + d for v, d in zip((lambda l, b, r, t: (l, 800 - t, r, 800 - b))(*lua.eval('Rect(RotationGodSettings)')), (-6, -6, 7, 7))))
 
 # The Flash Powder reminder pulses
-def shades(setup, more=''):
-    lua = start('Subtlety', BLADES + 'Game.items[5140] = %s ' % setup); lua.execute(more + ' Sim.Wait(0.6)'); return lua.eval('''(function() local low, high = 9, 0 for i = 1, 40 do Sim.Wait(0.05) for _, f in ipairs(Sim.frames) do if f.hand and f._shown and f.hand:GetText() == "Flash Powder" then low, high = math.min(low, f.back._color[1]), math.max(high, f.back._color[1]) end end end return low, high end)()''')
+def shades(setup, more='', map=1453, resting=True):
+    lua = start('Subtlety', BLADES + 'Game.resting = %s C_Map = { GetBestMapForUnit = function() return %s end } Game.items[5140] = %s ' % (str(resting).lower(), map, setup)); lua.execute(more + ' Sim.Wait(0.6)'); return lua.eval('''(function() local low, high = 9, 0 for i = 1, 40 do Sim.Wait(0.05) for _, f in ipairs(Sim.frames) do if f.hand and f._shown and f.hand:GetText() == "Flash Powder" then low, high = math.min(low, f.back._color[1]), math.max(high, f.back._color[1]) end end end return low, high end)()''')
 low, high = shades('0'); check('none left: pulses', low < 0.12 and high > 0.5, (low, high))
 low, high = shades('3'); check('a few left: pulses too', high > 0.5, (low, high))
 low, high = shades('0', 'RG.Set("flash", false)'); check('switched off: still', high < 0.08 and low < 1, (low, high))
 low, high = shades('20'); check('enough: not shown', low == 9, (low, high))
+for city in range(1453, 1459): low, high = shades('0', map=city); check('flashes in capital %d' % city, high > 0.5, (low, high))
+low, high = shades('0', resting=False); check('flashes in a capital where you do not rest', high > 0.5, (low, high))
+low, high = shades('0', map=1439, resting=False); check('outside: shown, but still', high < 0.08 and low < 1, (low, high))
+low, high = shades('0', map=1439); check('at an inn elsewhere: not shown', low == 9, (low, high))
+low, high = shades('0', map='nil', resting=False); check('map unknown: shown, but still', high < 0.08 and low < 1, (low, high))
+lua = start('Subtlety', BLADES + 'Game.resting = true Game.poison = {} C_Map = { GetBestMapForUnit = function() return 1455 end } Game.items[5140] = 0 '); check('in a capital: Flash Powder only, no poisons', pois(lua) == 'Flash Powder: None', pois(lua))
 lua = start('Subtlety', BLADES + 'Game.poison = { [1] = 110 } Game.items[5140] = 20 '); lua.execute('RotationGodMinimapButton:Click() RG.Set("flash", true) RG.FlashNow(true) Sim.Wait(0.6)'); check('switching it on shows it for a moment', 'Flash Powder: Preview' in pois(lua), pois(lua)); lua.execute('Sim.Wait(4)'); check('then it is gone', 'Preview' not in pois(lua), pois(lua))
 if len(sys.argv) > 1: lua = start('Subtlety', BLADES + 'Game.poison = { [1] = 110 } Game.items[5140] = 0 '); lua.execute('Sim.Wait(1.7)'); H.shot(lua, sys.argv[1] + '/flash.png', (480, 520, 860, 760))
 for spec in HUNTS:

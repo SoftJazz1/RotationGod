@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.7.1
+
+- **Flash Powder reminder in capital cities:** it was hidden there, because reminders are off while you rest. Now it shows and flashes in capital cities, and only flashes there. Elsewhere it's a still line.
+
+**Known limits**
+
+- Tested in a simulation so far, not in the game.
+
 ## 0.7.0
 
 - **New settings window:** four tabs (Rotation, Look, Alerts, Talents) instead of one long list. Point at a row to read what it does.

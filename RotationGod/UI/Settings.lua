@@ -270,7 +270,7 @@ local function alertPage()
     local f = card(p)
     if RG.className == "ROGUE" then
         switch(f, "Poisons and Flash Powder", "poisons", "A small window when you run out. Not while resting.")
-        switch(f, "Flash Powder flashes", "flash", "The reminder pulses red when you have none left, and amber when you run low.", function(on) if RG.FlashNow then RG.FlashNow(on) end end)
+        switch(f, "Flash Powder flashes", "flash", "In capital cities only. Red when you have none left, amber when you run low.", function(on) if RG.FlashNow then RG.FlashNow(on) end end)
     elseif RG.className == "HUNTER" then
         switch(f, "Pet and ammo", "poisons", "A small window when something is missing. Not while resting.")
     end
