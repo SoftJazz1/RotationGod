@@ -130,6 +130,18 @@ room.execute('Sim.Fire("ENCOUNTER_START", 1) Game.stealth = false Game.combat = 
 room.execute('Sim.Fire("PLAYER_ENTERING_WORLD")'); check('next run: again', again(room))
 room = start('Subtlety', HIDE + ROOM + 'UnitAffectingCombat = function(u) if u == "party2" then return Game.ally or false end return u == "player" and Game.combat or false end ', 'elite'); foe(room, 58, False); room.execute('Sim.Fire("ENCOUNTER_START", 1)'); foe(room, 58)
 room.execute('Game.ally = true Game.combat = false Sim.Wait(10)'); check('your group still fights: still a boss', room.eval('RG.Tracker.model.big') is True)
+# Ordinary elites taken for a boss: one pull without a boss fight puts it right, for good
+def strike(room, level, more='', s=7): room.execute('Game.combat = false Game.stealth = false Game.cd = {} Mob = Enemy("elite") Mob.level = %d Target(Mob) Sim.Wait(1) Game.energy = 100 Press("Hemorrhage") Game.combat = true %s Sim.Wait(%d)' % (level, more, s))
+def spots(room): return dict(room.eval('RotationGodDB.bosses').items())
+room = start('Subtlety', HIDE + ROOM, 'elite'); room.execute('Game.target.level = 60 Game.combat = true Sim.Fire("ENCOUNTER_START", 1) Sim.Wait(1) Sim.Fire("ENCOUNTER_END", 1, "x", 1, 5, 0)'); check('trash targeted as the boss fight begins is learned', again(room), spots(room))
+strike(room, 60, 'Mob.dead = true Target(nil)'); check('one pull later it is not, even if it died at once', not again(room), spots(room))
+room.execute('Game.combat = true Sim.Fire("ENCOUNTER_START", 1) Sim.Wait(1) Sim.Fire("ENCOUNTER_END", 1, "x", 1, 5, 0)'); check('and is not learned again', not again(room), spots(room))
+check('report lists it as not a boss', 'looked like a boss, was not' in room.eval('RG.Report.Text()'))
+room = start('Subtlety', HIDE + ROOM, 'elite'); room.execute('Game.target.level = 60 Game.combat = true Sim.Fire("ENCOUNTER_START", 1) Sim.Wait(1) Sim.Fire("ENCOUNTER_END", 1, "x", 1, 5, 0)')
+strike(room, 60, 'Sim.Wait(1) Sim.Fire("ENCOUNTER_START", 1)', 20); room.execute('Sim.Fire("ENCOUNTER_END", 1, "x", 1, 5, 0)'); check('the real boss stays one', again(room), spots(room))
+room.execute('Game.combat = true Sim.Fire("PLAYER_ENTERING_WORLD") Mob = Enemy("elite") Mob.level = 60 Target(Mob) Game.stealth = false Game.energy = 100 Sim.Wait(1) Press("Hemorrhage") Sim.Wait(8)'); check('also after a reload in the middle of it', again(room), spots(room))
+room = start('Subtlety', HIDE + ROOM, 'elite'); check('two levels up: likely', again(room, 62)); strike(room, 62); check('until one was only trash', not again(room, 62), spots(room))
+room = start('Subtlety', 'RotationGodDB = { bosses = { ["a:1:Gauntlet"] = true, ["a:2:Gauntlet"] = true, ["b:1:Gauntlet"] = true, ["a:1:Vault"] = true, ["b:1:Vault"] = true } } '); check('old memory: only the crowded room starts over', set(spots(room)) == {'a:1:Vault', 'b:1:Vault'}, spots(room))
 # The game claims a boss fight on every pull: right after a reload, five pulls of ordinary elites, played for real
 CLAIMS = 'C_InstanceEncounter = { IsEncounterInProgress = function() return true end } IsEncounterInProgress = C_InstanceEncounter.IsEncounterInProgress '
 room = start('Subtlety', HIDE + ROOM + CLAIMS, 'elite'); check('after a reload, trash is trash', not any(foe(room, l) for l in (57, 55, 60, 58, 57)))

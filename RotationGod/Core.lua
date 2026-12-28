@@ -1,6 +1,6 @@
 -- RotationGod only shows icons. It never casts, targets or presses anything.
 local NAME, RG = ...
-RG.VERSION = "0.5.1"
+RG.VERSION = "0.5.2"
 RG.classes = {}
 
 RG.DEFAULTS = {
@@ -73,6 +73,13 @@ frame:SetScript("OnEvent", function()
     if type(RG.db.noBleed) ~= "table" then RG.db.noBleed = {} end
     -- Bosses you have fought: map, kind, level and room.
     if type(RG.db.bosses) ~= "table" then RG.db.bosses = {} end
+    -- Before 0.5.2 ordinary elites could be remembered as bosses for good. No room has three: those start over, once.
+    if not RG.db.bossesChecked then
+        local rooms = {}
+        for where in pairs(RG.db.bosses) do local room = where:match("([^:]*)$") rooms[room] = (rooms[room] or 0) + 1 end
+        for where in pairs(RG.db.bosses) do if rooms[where:match("([^:]*)$")] > 2 then RG.db.bosses[where] = nil end end
+        RG.db.bossesChecked = true
+    end
     local _, class = UnitClass("player")
     RG.class = RG.classes[class]
     RG.className = class

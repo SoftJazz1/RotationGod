@@ -2,7 +2,7 @@
 ## Title: |cff69a7ffRotationGod|r
 ## Notes: Shows the best next ability and the ones after it, from simulated rotations. Rogue so far.
 ## Author: RotationGod
-## Version: 0.5.1
+## Version: 0.5.2
 ## Category: Combat
 ## IconTexture: Interface\AddOns\RotationGod\Media\logo.tga
 ## SavedVariables: RotationGodDB

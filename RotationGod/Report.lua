@@ -61,7 +61,7 @@ function Report.Text()
     add("Bosses noticed, and by what: %s", #bosses > 0 and table.concat(bosses, ", ") or "none")
     add("Boss fights the game announced: %d, still announced long after: %d", T.fights, T.stuck)
     for _, row in ipairs(T.elites) do add("  %s", row) end
-    for where in pairs(RG.db.bosses) do add("  boss remembered: %s", where) end
+    for where, yes in pairs(RG.db.bosses) do add(yes and "  boss remembered: %s" or "  looked like a boss, was not: %s", where) end
     add("")
     add("Casts that matched the big icon: %d of %d. Misses noticed: %d", Report.hits, Report.total, T.misses or 0)
     for _, row in ipairs(Report.casts) do add("  %s", row) end

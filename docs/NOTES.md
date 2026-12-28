@@ -124,3 +124,11 @@ A 0.4.1 report (Stratholme, right after a reload): no ENCOUNTER_START, but IsEnc
 ## Mark on the energy bar (0.5.0)
 
 A thin line where the big icon's ability has enough energy: its cost (discounts included) over the last readable maximum. None for abilities without a cost. It doesn't read the energy, so it works while that is hidden. Not confirmed in game.
+
+## Unlearning false bosses (0.5.2)
+
+From a 0.5.1 report (Stratholme): no elite counted as a boss in a fight, but The Gauntlet had four remembered "bosses". The target at ENCOUNTER_START is learned, and that can be trash; all like it then got the opening Premeditation, and one more bleed after an immune one.
+- Striking something that passes for a boss before the pull, without an ENCOUNTER_START within five seconds, marks its sort in that room as ordinary for good. Also ends the two-levels-above guess for it.
+- Not judged after a reload in combat, when the signal may have been missed.
+- Rooms with more than two remembered bosses were cleared once.
+- The bosses-only rule in fights is confirmed by that report (15 elites, none a boss).

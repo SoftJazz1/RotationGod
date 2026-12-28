@@ -467,7 +467,11 @@ function isBoss()
     local by = bossBy()
     if by and GetTime() < learn then
         local here = spot()
-        if here then RG.db.bosses[here], learn, bossSpot = true, 0, here end
+        if here then
+            -- Once shown to be ordinary, it stays that way: the boss can't be told from the others there.
+            if RG.db.bosses[here] == nil then RG.db.bosses[here] = true end
+            learn, bossSpot = 0, here
+        end
     end
     if by and current and not current.boss then
         current.boss = by
@@ -484,7 +488,21 @@ function likelyBoss()
     local kind, level, mine = Ask("UnitClassification", "target"), Ask("UnitLevel", "target"), Ask("UnitLevel", "player")
     if kind ~= "elite" and kind ~= "rareelite" or not level or not mine then return false end
     local here = spot() or ""
-    return not killed[here] and (level < 0 or level >= mine + 2 or RG.db.bosses[here] or false)
+    return not killed[here] and RG.db.bosses[here] ~= false and (level < 0 or level >= mine + 2 or RG.db.bosses[here] or false)
+end
+-- You struck something that passes for a boss before the pull. No boss fight announced within five seconds: it isn't one, nor are others like it there.
+local doubts, peace = {}, false                     -- peace: you were seen out of combat, so a start signal can't have been missed by a reload
+local function doubt()
+    if not peace or fightingBoss() or bossBy() then return end
+    local _, place = Ask("IsInInstance")
+    if place ~= "party" and place ~= "raid" then return end
+    local kind, level, mine = Ask("UnitClassification", "target"), Ask("UnitLevel", "target"), Ask("UnitLevel", "player")
+    local here = (kind == "elite" or kind == "rareelite") and level and mine and spot()
+    if here and not doubts[here] and RG.db.bosses[here] ~= false and (RG.db.bosses[here] or level < 0 or level >= mine + 2) then doubts[here] = GetTime() + 5 end
+end
+local function settle(now)
+    if not model.combat then peace = true end
+    for here, at in pairs(doubts) do if now >= at then RG.db.bosses[here], doubts[here] = false, nil end end
 end
 
 function Tracker.Read()
@@ -501,6 +519,7 @@ function Tracker.Read()
     readBuffs()
     readDebuffs()
     watchFight(now)
+    settle(now)
     local want = RG.db.cooldowns
     model.big = want == "always" or want == "boss" and isBoss()
     model.maybeBoss = want == "boss" and likelyBoss()
@@ -525,6 +544,7 @@ local function onCast(id)
     if now > model.t then Engine.Pass(model, now - model.t) model.t = now end
     model.cp = owner == current and points or 0
     if current then model.debuff = current.debuff end
+    if current and spell.cost then doubt() end
     pending = current and spell.cost and { key = key, t = now, enemy = current, before = model.cp, finisher = spell.finisher, builder = spell.points and not spell.finisher and key ~= "shank",
         debuff = {}, slice = model.buff.sliceAndDice, ghostly = model.buff.ghostly } or nil
     if pending then for k, v in pairs(current.debuff) do pending.debuff[k] = v end end
@@ -550,12 +570,12 @@ events:SetScript("OnEvent", function(_, event, unit, what, spell, _, school)
     elseif event == "NAME_PLATE_UNIT_ADDED" then
         local plate = Ask("C_NamePlate.GetNamePlateForUnit", unit)
         if plate then plateCount = plateCount + 1 plates[plate] = plateCount end
-    elseif event == "ENCOUNTER_START" then newFight() encounter, learn = true, GetTime() + 5 Tracker.fights = Tracker.fights + 1
+    elseif event == "ENCOUNTER_START" then newFight() doubts = {} encounter, learn = true, GetTime() + 5 Tracker.fights = Tracker.fights + 1
     elseif event == "ENCOUNTER_END" then
         -- The last value says whether you won.
         if RG.Plain(school) == 1 and bossSpot then killed[bossSpot] = true end
         encounter, learn = false, 0
-    elseif event == "PLAYER_ENTERING_WORLD" then encounter, killed = false, {}
+    elseif event == "PLAYER_ENTERING_WORLD" then encounter, killed, doubts, peace = false, {}, {}, false
     elseif event == "BAG_UPDATE_DELAYED" then Tracker.Items()
     else Tracker.Learn() if RG.RefreshSettings then RG.RefreshSettings() end end
 end)
