@@ -85,3 +85,5 @@ From a 0.2.9 report (Death Mark build, dungeon): IMMUNE came twice, on two enemi
 0.2.12, from a 0.2.11 report (Scholomance): Premeditation was missing before Lorekeeper Polkelt; both bosses of the run are plain level 60 elites. The class of a unit is hidden there too (`nil` in the sort), so a sort is map, rank, power and level.
 - The target within 5 seconds of ENCOUNTER_START is remembered by sort, level and `GetSubZoneText` (`RotationGodDB.bosses`). Next time, one like it in that room gets the opening Premeditation, and so may trash like it there. Not confirmed in game: that the room's name is readable in dungeons.
 - Confirmed in game with 0.2.11: Premeditation suggested and used at a boss, Preparation in a boss fight (0.2.10).
+
+Confirmed in game with 0.2.12 (Scholomance, Death Mark build): four bosses remembered with their room's name, so `GetSubZoneText` is readable in dungeons. Not confirmed yet: the opening Premeditation on a remembered boss. The player reports top damage on the last boss, 720 DPS.
