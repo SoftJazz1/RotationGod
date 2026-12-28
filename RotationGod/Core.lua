@@ -1,6 +1,6 @@
 -- RotationGod only shows icons. It never casts, targets or presses anything.
 local NAME, RG = ...
-RG.VERSION = "0.3.1"
+RG.VERSION = "0.4.0"
 RG.classes = {}
 
 RG.DEFAULTS = {
@@ -20,6 +20,7 @@ RG.DEFAULTS = {
     build = "",          -- and the build in it
     poisons = true,      -- the small window for poisons and Flash Powder that ran out
     points = true,       -- combo points around the big icon
+    energy = true,       -- the energy bar under the icons
     keys = true,         -- key bindings on the icons
     minimap = 215,       -- angle of the minimap button
 }

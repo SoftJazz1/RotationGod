@@ -102,3 +102,9 @@ Five pieces of an arc left of the big icon (right of it when the icons go left),
 - 0.3.1: 0.3.0 failed at login in the real game: it kept its pictures in the frame itself and used index 0, where the client keeps a frame's own handle. The stand-in client now does the same, and shows the failure.
 
 2026-12-27, the player confirmed in game with 0.3.1: the combo point arc, the opening Premeditation on a remembered boss, the poison and Flash Powder reminders and dragging their window. Also Targeted By 1.5.1: enemy nameplates on and friendly ones off in dungeons.
+
+## Energy bar (0.4.0)
+
+Under the icons, the number beside it. `UnitPower` is hidden in dungeon fights, so its value goes unread into `StatusBar:SetValue` and `FontString:SetText`, which the client's documentation allows for hidden values. It shows the real energy, not the addon's estimate. Not confirmed in game.
+
+Tests: `python tests/run.py [picture folder]` runs every check in parts at the same time (8 seconds instead of 18).

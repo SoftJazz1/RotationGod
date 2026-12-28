@@ -57,7 +57,17 @@ function R:SetSpacing(n) self._spacing = n end
 function R:SetWordWrap(v) self._nowrap = not v end
 function R:SetJustifyH(v) self._jh = v end
 function R:SetJustifyV() end
-function R:SetText(t) assert(t == nil or type(t) == "string" or type(t) == "number") self._text = tostring(t or "") end
+-- A bar takes hidden values and draws them. Nobody can read them back.
+local function drawBar(s)
+    if not s._fillTex then return end
+    s._fillTex:ClearAllPoints() s._fillTex:SetPoint("TOPLEFT", s, "TOPLEFT", 0, 0) s._fillTex:SetPoint("BOTTOMLEFT", s, "BOTTOMLEFT", 0, 0)
+    if s._value and s._most and not issecretvalue(s._value) and not issecretvalue(s._most) then s._fillTex:SetWidth(math.max(0.01, s:GetWidth() * s._value / s._most)) else s._fillTex:SetWidth(0.01) end
+end
+function R:SetStatusBarTexture(f) self._fillTex = self:CreateTexture(nil, "ARTWORK") self._fillTex:SetTexture(f) end
+function R:SetStatusBarColor(...) self._fillTex:SetVertexColor(...) end
+function R:SetMinMaxValues(low, most) assert(low ~= nil and most ~= nil) self._most = most drawBar(self) end
+function R:SetValue(v) assert(v ~= nil) self._value = v drawBar(self) end
+function R:SetText(t) self._given = t if issecretvalue and issecretvalue(t) then self._text = "" return end assert(t == nil or type(t) == "string" or type(t) == "number") self._text = tostring(t or "") end
 function R:GetStringWidth() return (Measure(self._text or "", self._font, self._size, 0, self._spacing or 0)) end
 function R:GetStringHeight() local _, h = Measure(self._text or "", self._font, self._size, not self._nowrap and self._w or 0, self._spacing or 0) return h end
 function R:SetScrollChild(c) self._child = c c._scrollParent = self end

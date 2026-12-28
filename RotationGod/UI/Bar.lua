@@ -75,6 +75,57 @@ local function drawMoon(cp)
     end
 end
 
+-- Energy under the icons. In dungeon fights addons can't read it, so it goes straight from the game into the game's own bar and text.
+local power
+local function energyOn() return RG.class and RG.class.energy and RG.db.energy and UnitPower and UnitPowerMax and true or false end
+local function energyHeight() return math.max(8, math.floor(RG.db.size * 0.2 + 0.5)) end
+local function buildEnergy()
+    power = CreateFrame("Frame", nil, bar)
+    power.edge = power:CreateTexture(nil, "BACKGROUND")
+    power.edge:SetTexture(WHITE)
+    power.edge:SetVertexColor(0.188, 0.212, 0.255, 1)
+    power.edge:SetPoint("TOPLEFT", power, "TOPLEFT", 0, 0)
+    power.edge:SetPoint("BOTTOMRIGHT", power, "BOTTOMRIGHT", 0, 0)
+    power.back = power:CreateTexture(nil, "BORDER")
+    power.back:SetTexture(WHITE)
+    power.back:SetVertexColor(0.067, 0.071, 0.094, 1)
+    power.back:SetPoint("TOPLEFT", power, "TOPLEFT", 1, -1)
+    power.back:SetPoint("BOTTOMRIGHT", power, "BOTTOMRIGHT", -1, 1)
+    power.fill = CreateFrame("StatusBar", nil, power)
+    power.fill:SetPoint("TOPLEFT", power, "TOPLEFT", 1, -1)
+    power.fill:SetPoint("BOTTOMRIGHT", power, "BOTTOMRIGHT", -1, 1)
+    power.fill:SetStatusBarTexture(WHITE)
+    power.fill:SetStatusBarColor(0.93, 0.80, 0.33, 1)
+    power.text = power.fill:CreateFontString(nil, "OVERLAY")
+    power.text:SetTextColor(0.93, 0.80, 0.33, 1)
+    local smooth = Enum and Enum.StatusBarInterpolation and Enum.StatusBarInterpolation.ExponentialEaseOut
+    power:SetScript("OnUpdate", function()
+        -- Never looked at here: both may be hidden.
+        local kind = RG.class.energy
+        power.fill:SetMinMaxValues(0, UnitPowerMax("player", kind))
+        if smooth then power.fill:SetValue(UnitPower("player", kind), smooth) else power.fill:SetValue(UnitPower("player", kind)) end
+        power.text:SetText(UnitPower("player", kind))
+    end)
+end
+local function placeEnergy()
+    if not power then buildEnergy() end
+    local db, tall = RG.db, energyHeight()
+    -- Beside the icons it starts where the arc ends.
+    local inset = moonOn() and db.grow ~= "DOWN" and math.floor(db.size * 0.15 + 4) or 0
+    local wide = (db.grow == "RIGHT" or db.grow == "LEFT") and bar:GetWidth() or 0
+    -- The number stands beside the bar, on the far end from the big icon.
+    local number = 26
+    power:SetSize(math.max(wide, db.size * 1.9) - inset - number, tall)
+    power:ClearAllPoints()
+    if db.grow == "LEFT" then power:SetPoint("TOPRIGHT", bar, "BOTTOMRIGHT", -inset, -5)
+    elseif db.grow == "DOWN" then power:SetPoint("TOP", bar, "BOTTOM", -number / 2, -5)
+    else power:SetPoint("TOPLEFT", bar, "BOTTOMLEFT", inset, -5) end
+    power.text:SetFont(FONT, math.max(11, tall + 1), "OUTLINE")
+    power.text:ClearAllPoints()
+    if db.grow == "LEFT" then power.text:SetPoint("RIGHT", power, "LEFT", -4, 0) else power.text:SetPoint("LEFT", power, "RIGHT", 4, 0) end
+    power:SetShown(energyOn())
+end
+
 function RG.Layout()
     if not bar then return end
     local db = RG.db
@@ -98,6 +149,7 @@ function RG.Layout()
         f:SetShown(i <= count)
     end
     placeMoon()
+    placeEnergy()
     -- Clicks go through the icons, except while the settings are open.
     bar:EnableMouse(RG.SettingsShown and RG.SettingsShown() or false)
     if RG.PlaceNote then RG.PlaceNote() end
@@ -151,6 +203,7 @@ local function placeNote()
     else
         -- Clear of the arc's ends.
         local gap = moonOn() and math.floor(RG.db.size * 0.22 + 4) or 10
+        if energyOn() and RG.db.grow ~= "DOWN" then gap = math.max(gap, energyHeight() + 11) end
         if RG.db.grow == "DOWN" then note:SetPoint("BOTTOMLEFT", bar, "TOPLEFT", 0, gap) else note:SetPoint("TOPLEFT", bar, "BOTTOMLEFT", 0, -gap) end
     end
 end

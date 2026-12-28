@@ -289,6 +289,15 @@ check('combo points fill the arc', seen == {0: '.....', 1: 'B....', 2: 'BB...', 
 m.execute('RG.Set("points", false) Sim.Wait(0.3)'); check('and can be switched off', arc(m) == '', arc(m))
 m.execute('RG.Set("points", true) RG.Set("grow", "LEFT") Sim.Wait(0.3)'); check('back on, also with the icons to the left', len(arc(m)) == 5, arc(m))
 m = start('Subtlety', HIDDEN % 'false' + 'Game.cp = 3 '); m.execute('Game.cp = 3 Sim.Wait(1)'); check('works where values are hidden', arc(m) == 'BBB..', arc(m))
+# Energy
+BARS = """(function() for _, f in ipairs(Sim.frames) do if f.fill and f.fill.SetStatusBarTexture and f.fill._fillTex then return f end end end)()"""
+m = start('Subtlety', BLADES); m.execute('EB = ' + BARS + ' Game.energy = 40 Sim.Wait(0.1)')
+check('energy bar shows the energy', m.eval('EB._shown and EB.fill._value == UnitPower("player", 3) and EB.fill._most == 100 and tonumber(EB.text:GetText()) == UnitPower("player", 3)'))
+m.execute('RG.Set("energy", false) Sim.Wait(0.3)'); check('and can be switched off', m.eval('EB._shown') is False)
+m = start('Subtlety', HIDDEN % 'false'); m.execute('EB = ' + BARS + ' Follow(5)'); check('hidden energy goes straight into the bar, unread', m.eval('issecretvalue(EB.fill._value) and issecretvalue(EB.text._given)'))
+for grow in ('RIGHT', 'LEFT', 'UP', 'DOWN'):
+    m = start('Subtlety', BLADES + 'Game.poison = {} RotationGodDB = { grow = "%s" } ' % grow); m.execute('EB = ' + BARS + ' Sim.Wait(0.7)')
+    clear = m.eval('(function() local l, b, r, t = Rect(EB) local L, B, R, T = Rect(RotationGodPoisons) local l2, b2, r2, t2 = Rect(RotationGodBar) return t <= b2 and (T <= b or B >= t) end)()'); check('energy bar clear of icons and reminders: ' + grow, clear)
 # How much work it is: a minute of fighting, drawn and planned ten times a second
 t = time.time(); lua = start('Subtlety', HIDDEN % 'true'); follow(lua, 60); ms = (time.time() - t) * 1000 / 60; check('light enough', ms < 40, ms)
 if len(sys.argv) > 1:
@@ -297,7 +306,7 @@ if len(sys.argv) > 1:
     lua = start('Subtlety', 'Game.bars = { [16511] = { 3 }, [1329549] = { 62 }, [11290] = { 1 }, [1325758] = { 5 } } Game.keys = { ACTIONBUTTON1 = "1", ACTIONBUTTON3 = "3", ACTIONBUTTON5 = "R", MULTIACTIONBAR1BUTTON2 = "SHIFT-E" } ')
     follow(lua, 4); H.shot(lua, out + '/bar.png', (480, 520, 800, 660)); lua.execute('RotationGodMinimapButton:Click()'); H.shot(lua, out + '/settings.png', (480, 20, 1180, 790)); H.shot(lua, out + '/minimap.png', (1080, 0, 1280, 200))
     for i, (cp, more) in enumerate(((3, ''), (5, ''), (4, 'RG.Set("grow", "LEFT")'), (2, 'RG.Set("grow", "UP")'), (4, 'RG.Set("grow", "DOWN")'))):
-        lua = start('Subtlety', BLADES + 'Game.poison = { [1] = 110 } '); lua.execute('Game.cp = %d %s Sim.Wait(1)' % (cp, more)); H.shot(lua, out + '/moon%d.png' % i, (500, 420, 780, 740))
+        lua = start('Subtlety', BLADES + 'Game.poison = { [1] = 110 } '); lua.execute('Game.cp = %d %s Game.energy = 55 Sim.Wait(1)' % (cp, more)); H.shot(lua, out + '/moon%d.png' % i, (500, 420, 780, 740))
     lua = start('Subtlety', BLADES + 'Game.poison = { [1] = 110 } Game.items[5140] = 0 '); lua.execute('Sim.Wait(1)'); H.shot(lua, out + '/poisons.png', (480, 520, 800, 700))
     lua = start('Combat', 'RotationGodDB = { spec = 3, build = "deathmark" } '); lua.execute('RotationGodMinimapButton:Click()'); H.shot(lua, out + '/settings2.png', (480, 20, 1180, 790))
     lua = start('Combat', 'Build("00530320201-3200132202012") Game.free = 13 Game.talents[14079] = 2 RotationGodDB = { spec = 2, build = "sinister" } '); lua.execute('OpenTalents()'); H.shot(lua, out + '/talents.png', (30, 40, 1250, 780))

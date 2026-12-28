@@ -122,7 +122,7 @@ local list = {
 }
 
 RG.classes.ROGUE = {
-    name = "Rogue", poisons = true, points = true, spells = spells, list = list, Discount = Discount, AfterCast = function(s, spell) if spell.finisher then s.buff.bootKnife = nil end end, rush = "adrenalineRush",
+    name = "Rogue", poisons = true, points = true, energy = 3, spells = spells, list = list, Discount = Discount, AfterCast = function(s, spell) if spell.finisher then s.buff.bootKnife = nil end end, rush = "adrenalineRush",
     trees = { "Assassination", "Combat", "Subtlety" },
     -- Talents by spell: name, tree.
     talents = {
