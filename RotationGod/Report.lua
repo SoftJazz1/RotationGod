@@ -59,7 +59,7 @@ function Report.Text()
     for _, row in ipairs(T.words) do add("  bleed on %s creature: %s", row.id and "a known" or "a hidden", #row > 0 and table.concat(row, ", ") or "nothing said") end
     for key, seconds in pairs(T.longer or {}) do add("Cooldown longer than expected: %s, still running %.1fs after its cast", key, seconds) end
     add("Bosses noticed, and by what: %s", #bosses > 0 and table.concat(bosses, ", ") or "none")
-    add("Boss fights the game announced: %d", T.fights)
+    add("Boss fights the game announced: %d, still announced long after: %d", T.fights, T.stuck)
     for _, row in ipairs(T.elites) do add("  %s", row) end
     for where in pairs(RG.db.bosses) do add("  boss remembered: %s", where) end
     add("")

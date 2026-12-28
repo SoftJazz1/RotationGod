@@ -108,3 +108,11 @@ Five pieces of an arc left of the big icon (right of it when the icons go left),
 Under the icons, the number beside it. `UnitPower` is hidden in dungeon fights, so its value goes unread into `StatusBar:SetValue` and `FontString:SetText`, which the client's documentation allows for hidden values. It shows the real energy, not the addon's estimate. Not confirmed in game.
 
 Tests: `python tests/run.py [picture folder]` runs every check in parts at the same time (8 seconds instead of 18).
+
+## Boss fights that never end (0.4.1)
+
+From a 0.4.0 report (Stratholme): one boss fight announced, eight elites taken for bosses, over several pulls with breaks of 20 seconds and more. The game went on saying a fight was on.
+- After six seconds with neither the player nor a readable group member in combat, the fight counts as over until the next ENCOUNTER_START. The report counts those.
+- In a boss fight only elites of the highest level seen in it count. Helpers of the boss's own level still do.
+- A boss's room no longer gets the opening Premeditation once that boss was killed (last value of ENCOUNTER_END), until the next loading screen.
+- The energy bar is confirmed in game.

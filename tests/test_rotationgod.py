@@ -114,6 +114,22 @@ room.execute('Sim.Fire("ENCOUNTER_END", 1)'); check('next time: Premeditation fi
 check('not on another level', not again(room, 58)); room.execute('Game.room = "Stairs"'); check('nor in another room', not again(room))
 check('report lists it', 'boss remembered: ' in room.eval('RG.Report.Text()'))
 room.execute('Game.combat = true Sim.Fire("ENCOUNTER_START", 1) Game.target.kind = "normal" Sim.Wait(6) Target(Enemy("elite")) Sim.Wait(1)'); check('a target picked long after the start is not learned', room.eval('(function() local n = 0 for k in pairs(RotationGodDB.bosses) do n = n + 1 end return n end)()') == 1)
+# A boss fight the game never calls over, and helpers in one
+def foe(room, level, fight=True): room.execute('Mob = Enemy("elite") Mob.level = %d Target(Mob) Game.stealth = false Game.combat = %s Sim.Wait(1)' % (level, 'true' if fight else 'false')); return room.eval('RG.Tracker.model.big')
+for how, begin in (('event', 'Sim.Fire("ENCOUNTER_START", 1)'), ('asked', 'C_InstanceEncounter = { IsEncounterInProgress = function() return true end } Sim.Fire("ENCOUNTER_START", 1)'), ('asked, no event', 'C_InstanceEncounter = { IsEncounterInProgress = function() return true end }')):
+    room = start('Subtlety', HIDE + ROOM, 'elite'); foe(room, 58, False); room.execute(begin); tag = ' (' + how + ')'
+    check('the boss counts' + tag, foe(room, 58) is True)
+    check('a lower helper does not' + tag, foe(room, 57) is False and foe(room, 55) is False and foe(room, 58) is True)
+    room.execute('Game.combat = false Sim.Wait(3) Game.combat = true Sim.Wait(1)'); check('a Vanish keeps it a boss' + tag, room.eval('RG.Tracker.model.big') is True)
+    room.execute('Game.combat = false Sim.Wait(8)'); check('trash after the fight does not, whatever its level' + tag, not any(foe(room, l) for l in (55, 58, 60)))
+    check('report says so' + tag, 'long after: 1' in room.eval('RG.Report.Text()'))
+    room.execute('Game.combat = false Sim.Wait(1) Sim.Fire("ENCOUNTER_START", 2)'); check('the next boss counts again' + tag, foe(room, 60) is True)
+room = start('Subtlety', HIDE + ROOM, 'elite'); foe(room, 58, False); room.execute('Sim.Fire("ENCOUNTER_START", 1)'); foe(room, 58); foe(room, 61); check('a higher one takes over from a helper hit first', foe(room, 58) is False and foe(room, 61) is True)
+room = start('Subtlety', HIDE + ROOM, 'elite'); room.execute('Game.target.level = 60 Game.stealth = false Game.combat = true Sim.Fire("ENCOUNTER_START", 1) Sim.Wait(1) Sim.Fire("ENCOUNTER_END", 1, "x", 1, 5, 0)'); check('after a wipe: Premeditation again', again(room))
+room.execute('Sim.Fire("ENCOUNTER_START", 1) Game.stealth = false Game.combat = true Sim.Wait(1) Sim.Fire("ENCOUNTER_END", 1, "x", 1, 5, 1)'); check('after the kill: not on trash like it', not again(room))
+room.execute('Sim.Fire("PLAYER_ENTERING_WORLD")'); check('next run: again', again(room))
+room = start('Subtlety', HIDE + ROOM + 'UnitAffectingCombat = function(u) if u == "party2" then return Game.ally or false end return u == "player" and Game.combat or false end ', 'elite'); foe(room, 58, False); room.execute('Sim.Fire("ENCOUNTER_START", 1)'); foe(room, 58)
+room.execute('Game.ally = true Game.combat = false Sim.Wait(10)'); check('your group still fights: still a boss', room.eval('RG.Tracker.model.big') is True)
 # Before the pull
 def before(level, where='party', kind='elite', more=''):
     lua = start('Subtlety', 'IsInInstance = function() return true, "%s" end UnitIsBossMob = function() return false end %s' % (where, more), kind); lua.execute('Game.target.level = %d Game.stealth = true Sim.Wait(0.5)' % level); return lua.eval('Shown()')

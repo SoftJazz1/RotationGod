@@ -398,11 +398,30 @@ local function checkMiss(now)
 end
 
 -- Most dungeon bosses are plain elites to UnitClassification. UnitIsBossMob is what the game's own target frame asks.
--- It doesn't know all of them, so an elite also counts while the game says a boss fight is on.
+-- It doesn't know all of them, so an elite also counts while the game says a boss fight is on. Of the elites in that fight,
+-- only the highest level counts: the others are helpers.
 local encounter = false
-Tracker.bosses, Tracker.elites, Tracker.fights = {}, {}, 0
-local function fightingBoss()
-    return encounter or Ask("C_InstanceEncounter.IsEncounterInProgress") or Ask("IsEncounterInProgress") or false
+local stale, joined, idle, top = false, false, nil, nil -- the game can go on saying so long after the fight
+local bossSpot, killed = nil, {}
+Tracker.bosses, Tracker.elites, Tracker.fights, Tracker.stuck = {}, {}, 0, 0
+local function announced() return encounter or Ask("C_InstanceEncounter.IsEncounterInProgress") or Ask("IsEncounterInProgress") or false end
+local function newFight() stale, joined, idle, top, bossSpot = false, false, nil, nil, nil end
+local function fightingBoss() return not stale and announced() end
+local function groupFights()
+    local raid = Ask("IsInRaid")
+    for i = 1, raid and 40 or 4 do if Ask("UnitAffectingCombat", (raid and "raid" or "party") .. i) then return true end end
+    return false
+end
+-- Six seconds with nobody fighting: it's over, whatever the game says. Vanish is shorter than that.
+local function watchFight(now)
+    if not announced() then newFight() return end
+    if stale then return end
+    if model.combat then joined, idle = true, nil
+    elseif joined and groupFights() then idle = nil
+    elseif joined then
+        idle = idle or now
+        if now - idle >= 6 then stale, Tracker.stuck = true, Tracker.stuck + 1 end
+    end
 end
 local function bossBy()
     if Ask("UnitIsBossMob", "target") then return "boss mob" end
@@ -418,7 +437,12 @@ local function bossBy()
         end
     end
     -- With boss frames that can be compared, an enemy in none of them is one of the boss's helpers.
-    if (kind == "elite" or kind == "rareelite") and (frames == 0 or hidden) and fightingBoss() then return "encounter" end
+    if (kind == "elite" or kind == "rareelite") and (frames == 0 or hidden) and fightingBoss() then
+        local level = Ask("UnitLevel", "target") or 0
+        if level < 0 then level = 1000 end
+        if not top or level > top then top = level end
+        if level >= top then return "encounter" end
+    end
 end
 -- For the report: what the game says about each elite you fight.
 local function noteElite(by)
@@ -442,7 +466,7 @@ function isBoss()
     local by = bossBy()
     if by and GetTime() < learn then
         local here = spot()
-        if here then RG.db.bosses[here], learn = true, 0 end
+        if here then RG.db.bosses[here], learn, bossSpot = true, 0, here end
     end
     if by and current and not current.boss then
         current.boss = by
@@ -452,12 +476,14 @@ function isBoss()
     return by ~= nil
 end
 -- Before the pull the game doesn't say who is a boss. In a dungeon or raid, an elite two levels above you is likely one,
--- and so is one like the boss you fought in that room before.
+-- and so is one like the boss you fought in that room before, until that boss is dead.
 function likelyBoss()
     local _, place = Ask("IsInInstance")
     if model.combat or place ~= "party" and place ~= "raid" then return false end
     local kind, level, mine = Ask("UnitClassification", "target"), Ask("UnitLevel", "target"), Ask("UnitLevel", "player")
-    return (kind == "elite" or kind == "rareelite") and level ~= nil and mine ~= nil and (level < 0 or level >= mine + 2 or RG.db.bosses[spot() or ""] or false)
+    if kind ~= "elite" and kind ~= "rareelite" or not level or not mine then return false end
+    local here = spot() or ""
+    return not killed[here] and (level < 0 or level >= mine + 2 or RG.db.bosses[here] or false)
 end
 
 function Tracker.Read()
@@ -473,6 +499,7 @@ function Tracker.Read()
     readCooldowns(now)
     readBuffs()
     readDebuffs()
+    watchFight(now)
     local want = RG.db.cooldowns
     model.big = want == "always" or want == "boss" and isBoss()
     model.maybeBoss = want == "boss" and likelyBoss()
@@ -522,8 +549,12 @@ events:SetScript("OnEvent", function(_, event, unit, what, spell, _, school)
     elseif event == "NAME_PLATE_UNIT_ADDED" then
         local plate = Ask("C_NamePlate.GetNamePlateForUnit", unit)
         if plate then plateCount = plateCount + 1 plates[plate] = plateCount end
-    elseif event == "ENCOUNTER_START" then encounter, learn = true, GetTime() + 5 Tracker.fights = Tracker.fights + 1
-    elseif event == "ENCOUNTER_END" or event == "PLAYER_ENTERING_WORLD" then encounter = false
+    elseif event == "ENCOUNTER_START" then newFight() encounter, learn = true, GetTime() + 5 Tracker.fights = Tracker.fights + 1
+    elseif event == "ENCOUNTER_END" then
+        -- The last value says whether you won.
+        if RG.Plain(school) == 1 and bossSpot then killed[bossSpot] = true end
+        encounter, learn = false, 0
+    elseif event == "PLAYER_ENTERING_WORLD" then encounter, killed = false, {}
     elseif event == "BAG_UPDATE_DELAYED" then Tracker.Items()
     else Tracker.Learn() if RG.RefreshSettings then RG.RefreshSettings() end end
 end)
