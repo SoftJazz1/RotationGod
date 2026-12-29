@@ -2,7 +2,7 @@
 ## Title: |cff69a7ffRotationGod|r
 ## Notes: Shows the best next ability and the ones after it, from simulated rotations. Rogue and Hunter.
 ## Author: RotationGod
-## Version: 0.9.5
+## Version: 0.9.6
 ## Category: Combat
 ## IconTexture: Interface\AddOns\RotationGod\Media\logo.tga
 ## SavedVariables: RotationGodDB

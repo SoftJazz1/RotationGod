@@ -122,6 +122,12 @@ for tag, hide in (('', ''), (' (hidden)', HIDE)):
     check('used by hand: Garrote next' + tag, own.eval('Shown()').startswith('Garrote'), own.eval('Shown()'))
     n = names(follow(start('Subtlety', hide), 60)); check('boss: Ghostly Strike' + tag, 'GhostlyStrike' in n, n)
     n = names(follow(start('Subtlety', hide + 'RotationGodDB = { cooldowns = "never" } '), 60)); check('never: not on a boss either' + tag, 'GhostlyStrike' not in n, n)
+# Vanish only when Ghostly Strike can't set up the Garrote
+def gap(more):
+    own = start('Subtlety', 'Game.group = true ', 'worldboss'); own.execute('Game.stealth = false Game.combat = true Game.cp = 2 Game.energy = 100 Game.cd[14183], Game.cd[1329549], Game.cd[14185], Game.cd[1259799] = { Sim.now, 90 }, { Sim.now, 90 }, { Sim.now, 900 }, { Sim.now, 900 } %s Sim.Wait(2)' % more); return own.eval('Shown()')
+now = gap(''); check('Ghostly Strike ready: that, not Vanish', now.startswith('GhostlyStrike') and 'Vanish' not in now, now)
+now = gap('Game.cd[14278] = { Sim.now, 20 }'); check('on cooldown: Vanish', now.startswith('Vanish'), now)
+now = gap('Game.cd[14278] = { Sim.now, 20 } Game.buffs[1329326] = Sim.now + 7'); check('its effect is up: Garrote, no Vanish', now.startswith('Garrote') and 'Vanish' not in now, now)
 # Bosses are remembered by room
 ROOM = 'Game.room = "Hall" IsInInstance = function() return true, "party" end UnitIsBossMob = function() return false end GetSubZoneText = function() return Game.room end UnitExists = (function(e) return function(x) if x:find("^boss") then return false end return e(x) end end)(UnitExists) C_InstanceEncounter = nil '
 def again(room, level=60): room.execute('Game.combat = false Game.cd = {} Mob = Enemy("elite") Mob.level = %d Target(Mob) Game.stealth = true Sim.Wait(8)' % level); return 'Premeditation' in room.eval('Shown()')

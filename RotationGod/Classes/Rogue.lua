@@ -82,8 +82,9 @@ local list = {
     -- Ours: in a group only. Alone, Vanish ends the fight.
     { "vanish", big = true, when = function(s)
         if s.noBleed or noSetup(s) or not s.useVanish or not s.combat or s.stealth or not s.known.garrote or Debuff(s, "garrote") > 0 or s.t - (s.fought or s.t) < 1 then return false end
+        -- Ours: Ghostly Strike sets up Garrote as well, so Vanish is kept for when it's not ready. The same damage in the simulator (docs/NOTES.md).
+        if s.known.ghostlyStrike then return Wait(s, "ghostlyStrike") > 0 and Buff(s, "ghostly") == 0 end
         return s.cp < 5 and s.energy >= E.Cost(RG.classes.ROGUE, s, "garrote")
-            or s.known.ghostlyStrike and Wait(s, "ghostlyStrike") > 0 and Buff(s, "ghostly") == 0
     end },
     { "preparation", big = true, when = function(s)
         for _, key in ipairs({ "ghostlyStrike", "premeditation", "coldBlood", "bladeFlurry" }) do if Ready(s, key) then return false end end

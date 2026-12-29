@@ -147,6 +147,13 @@ A 0.9.2 report had Hemorrhage 35, Sinister Strike 45 and Garrote 50. A 0.9.4 rep
 - A lower price that holds for 15 seconds, and through an ability with a cost (that would use up Poised), is now the full price. Boot Knife's discount lasts 10 and is left out.
 - Ghostly Strike was suggested on none of the 60 casts listed in the 0.9.4 report, ordinary enemies and a boss fight.
 
+## Vanish waits for Ghostly Strike (0.9.6)
+
+From a 0.9.5 report (boss fight): Ghostly Strike missed, Preparation reset it, and Vanish was suggested with Ghostly Strike ready. The simulator's list does the same. WoWSims Forever, Death Mark build, 6000 fights each, dps at 19 / 40 / 60 / 90 / 180 s:
+- its rule: 611 / 580 / 579 / 581 / 581
+- Vanish only while Ghostly Strike is on cooldown and its effect is not up: 611 / 580 / 578 / 581 / 580
+- no Vanish: 599 / 572 / 571 / 573 / 573
+
 ## Hunter (0.6.0)
 
 Sources: WoWSims Forever 98b4a38, `ui/specs/hunter/dps/apls` (turret, turret_hawk, normal_weave, melee) and `sim/hunter`. Tested in the simulator and in the stand-in game, not yet in the real one.
