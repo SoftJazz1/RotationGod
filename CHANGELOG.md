@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.9.7
+
+- **Gold tracker:** your session now goes on after you log out, until you press reset. The time you're logged out doesn't count, and every character has its own session.
+
+**Known limits**
+
+- Tested in a simulation so far, not in the game.
+
 ## 0.9.6
 
 - **Vanish:** no longer suggested for a second Garrote while Ghostly Strike is ready or its effect is up. Ghostly Strike comes first, and Vanish stays for when it's on cooldown.

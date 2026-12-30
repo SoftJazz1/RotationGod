@@ -202,7 +202,7 @@ function UnitIsBossMob() return Game.target ~= nil and Game.target.kind == "boss
 function UnitIsPlayer() return false end
 function IsInGroup() return Game.group end
 function IsStealthed() return Game.stealth end
-function UnitGUID(u) if u == "target" and Game.target then return hide(Game.target.guid, fight("guid")) end end
+function UnitGUID(u) if u == "player" then return Game.me or "Player-1-0001" end if u == "target" and Game.target then return hide(Game.target.guid, fight("guid")) end end
 function UnitPowerMax(_, kind) return kind == 3 and Game.max or 5 end
 function UnitPower(_, kind) if kind == 3 then return hide(math.floor(Game.energy), fight("power")) end return hide(Game.cp, fight("points")) end
 function GetComboPoints() return hide(Game.cp, fight("points")) end

@@ -1,5 +1,6 @@
--- A thin strip with what you made since you logged in, how much that is an hour, and for how long. Off unless you switch it on.
--- It's the change in your purse, so what you spend counts against it. A reload goes on with the same session.
+-- A thin strip with what you made since you last pressed reset, how much that is an hour, and for how long. Off unless you switch it on.
+-- It's the change in your purse, so what you spend counts against it. A reload or a logout goes on with the
+-- same session, without the time you were away. Every character has its own.
 local _, RG = ...
 local MEDIA = "Interface\\AddOns\\RotationGod\\Media\\"
 local BOLD, PLAIN = MEDIA .. "Fonts\\Inter-SemiBold.ttf", MEDIA .. "Fonts\\Inter-Regular.ttf"
@@ -11,9 +12,10 @@ local AMBER = { 0.949, 0.722, 0.353 }
 local strip, groups, clock, reset, pause, last
 
 local function purse() return RG.Ask("GetMoney") end
+local function me() return RG.Ask("UnitGUID", "player") end
 local function begin()
     local money = purse()
-    RG.db.session = money and { money = money, from = time() } or nil
+    RG.db.session = money and { money = money, from = time(), who = me() } or nil
     if groups then for _, g in ipairs(groups) do g.wide = 0 end clock.wide = 0 end
 end
 
@@ -23,6 +25,25 @@ local function toggle()
     if not s or not money then return end
     if s.held then s.from, s.money, s.held = s.from + time() - s.held.at, s.money + money - s.held.money, nil
     else s.held = { at = time(), money = money } end
+end
+
+local function sound(s) return type(s) == "table" and tonumber(s.money) and tonumber(s.from) and s.from <= time() end
+-- Goes on with this character's session, or starts one. The other characters' wait in db.sessions.
+local function resume(login)
+    local db, who = RG.db, me()
+    if type(db.sessions) ~= "table" then db.sessions = {} end
+    local s = db.session
+    if login and s and s.who ~= who then
+        if s.who then db.sessions[s.who] = s end
+        s = who and db.sessions[who]
+        db.session = sound(s) and s or nil
+        s = db.session
+    end
+    if who then db.sessions[who] = nil end
+    if not s or login and not db.gold then return begin() end
+    s.who = s.who or who
+    if tonumber(s.left) and not s.held then s.from = s.from + math.max(0, time() - s.left) end
+    s.left = nil
 end
 
 -- "11g 66s 35c". Leaves out what's zero in front, and copper where it says nothing.
@@ -195,15 +216,18 @@ end
 
 RG.OnStart(function()
     local s = RG.db.session
-    if type(s) ~= "table" or not tonumber(s.money) or not tonumber(s.from) or s.from > time() then RG.db.session = nil
+    if not sound(s) then RG.db.session = nil
     elseif type(s.held) ~= "table" or not tonumber(s.held.at) or not tonumber(s.held.money) then s.held = nil end
     local f = CreateFrame("Frame")
     f:RegisterEvent("PLAYER_ENTERING_WORLD")
     f:RegisterEvent("PLAYER_MONEY")
+    f:RegisterEvent("PLAYER_LOGOUT")
     f:SetScript("OnEvent", function(_, event, login)
         if event == "PLAYER_ENTERING_WORLD" then
-            if login == true or not RG.db.session then begin() end
+            resume(login == true)
             RG.Gold()
+        elseif event == "PLAYER_LOGOUT" then
+            if RG.db.session then RG.db.session.left = time() end
         elseif RG.db.gold and strip then draw() end
     end)
 end)

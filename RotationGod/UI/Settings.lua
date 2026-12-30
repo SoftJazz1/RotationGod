@@ -275,7 +275,7 @@ local function alertPage()
     elseif RG.className == "HUNTER" then
         switch(f, "Pet and ammo", "poisons", "A small window when something is missing. Not while resting.")
     end
-    switch(f, "Gold tracker", "gold", "A thin strip with the gold you made this session, how much that is an hour, and for how long. Drag it anywhere.", function() RG.Gold() end)
+    switch(f, "Gold tracker", "gold", "A thin strip with the gold you made, how much that is an hour, and for how long. Goes on after a logout, until you press reset. Drag it anywhere.", function() RG.Gold() end)
     switch(f, "New version", "updates", "One line in chat when someone in your guild or group has a newer one. They see your version number, nothing else.")
     close(f)
 end
