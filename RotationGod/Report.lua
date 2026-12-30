@@ -28,6 +28,8 @@ function Report.Text()
     local spec, points = T.Spec()
     add("%s, level %d, %s %s%s", RG.class.name, UnitLevel("player"), spec or "no spec", points, T.talentsRead and "" or " (talent list not readable)")
     if RG.class.points then add("Settings: cooldowns %s, stealth %s, vanish %s, backstab %s", RG.db.cooldowns, tostring(RG.db.stealth), tostring(RG.db.vanish), RG.db.backstab)
+    elseif RG.className ~= "HUNTER" then
+        add("Settings: cooldowns %s, plays %s (now %s), count enemies %s, totems %s, step in %s, items %s", RG.db.cooldowns, tostring(RG.db[RG.class.choice]), tostring(T.model.style), tostring(RG.db.count), tostring(RG.db.totems), tostring(RG.db.cone), tostring(RG.db.items))
     else add("Settings: cooldowns %s, fight %s (now %s), mark %s, count enemies %s. Pet %s, tracking %s", RG.db.cooldowns, RG.db.style, tostring(T.model.style), tostring(RG.db.mark), tostring(RG.db.count), T.model.pet and "out" or "none", tostring(T.model.tracked or "unknown")) end
     add("")
     add("Known:")
@@ -55,8 +57,8 @@ function Report.Text()
     table.sort(bosses)
     local immune = 0
     for _ in pairs(RG.db[RG.class.immuneKey]) do immune = immune + 1 end
-    add((RG.class.points and "Immune to bleeds" or "Immune to Serpent Sting") .. ": noticed %d times, %d creatures remembered", T.immunes or 0, immune)
-    local sorts = RG.db[RG.class.sortsKey]
+    add((RG.class.points and "Immune to bleeds" or RG.class.schools and "Immune to a school" or "Immune to Serpent Sting") .. ": noticed %d times, %d creatures remembered", T.immunes or 0, immune)
+    local sorts = RG.class.sortsKey and RG.db[RG.class.sortsKey]
     for sort, levels in pairs(sorts and sorts.seen or {}) do
         for level, s in pairs(levels) do add("  sort %s level %s: immune %d, bled %d, last %s", sort, tostring(level), s.immune, s.bled, tostring(s.last)) end
     end

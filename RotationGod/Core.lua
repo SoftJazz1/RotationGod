@@ -1,6 +1,6 @@
 -- RotationGod only shows icons. It never casts, targets or presses anything by itself. The Pick Lock button acts when you click it.
 local NAME, RG = ...
-RG.VERSION = "0.9.7"
+RG.VERSION = "0.10.0"
 RG.classes = {}
 
 RG.DEFAULTS = {
@@ -14,14 +14,18 @@ RG.DEFAULTS = {
     cooldowns = "boss",  -- "boss", "always", "never"
     stealth = true,      -- open from Stealth
     vanish = true,       -- Vanish for a second opener, in a group only
-    items = true,        -- Thistle Tea
+    items = true,        -- Thistle Tea, mana gems
     backstab = "auto",
     spec = 0,            -- talent advice: the tree you want, 0 for the build closest to yours
     build = "",          -- and the build in it
     style = "auto",      -- Hunter: "ranged", "weave", "melee", or "auto" by talents
     mark = true,         -- Hunter's Mark
-    count = true,        -- Hunter: count enemies for Multi-Shot, Volley and Explosive Trap
-    poisons = true,      -- the small window for what ran out: poisons, Flash Powder, pet, ammo
+    school = "auto",     -- Mage: "arcane", "fire", "frost", or "auto" by talents
+    cone = true,         -- Mage: step in for Cone of Cold
+    form = "auto",       -- Shaman: "ranged", "melee", or "auto" by talents
+    totems = true,       -- Shaman: suggest totems
+    count = true,        -- count enemies by their nameplates, for what hits several
+    poisons = true,      -- the small window for what ran out: poisons, Flash Powder, pet, ammo, mana gem, weapon buff
     flash = true,        -- the Flash Powder reminder pulses in capital cities
     locks = true,        -- the Pick Lock button for boxes in your bags
     gold = false,        -- the strip with the gold you made this session
@@ -79,6 +83,8 @@ frame:SetScript("OnEvent", function()
     -- Creatures that turned out to be immune to bleeds, by the game's number for them.
     if type(RG.db.noBleed) ~= "table" then RG.db.noBleed = {} end
     if type(RG.db.noSting) ~= "table" then RG.db.noSting = {} end
+    -- And to a school of magic: which ones, by the same number.
+    if type(RG.db.noSchool) ~= "table" then RG.db.noSchool = {} end
     -- Bosses you have fought: map, kind, level and room.
     if type(RG.db.bosses) ~= "table" then RG.db.bosses = {} end
     -- Before 0.5.2 ordinary elites could be remembered as bosses for good. No room has three: those start over, once.

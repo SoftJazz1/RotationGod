@@ -355,6 +355,22 @@ function updateNote(now, force)
             elseif left and left < 200 then put("Ammo", left .. " left", c[1], c[2], c[3], itemIcon(arrows)) end
         end
         if used == 0 and moving then put("Reminders", "All good", 0.259, 0.788, 0.576) end
+    elseif look and RG.class.reminders == "mage" then
+        -- Every kind you know how to conjure, best first.
+        local best, any
+        for _, gem in ipairs({ { 10054, 8008 }, { 10053, 8007 }, { 3552, 5513 }, { 759, 5514 } }) do
+            if Ask("C_SpellBook.IsSpellKnown", gem[1]) or Ask("IsPlayerSpell", gem[1]) then best = best or gem[2] end
+            local have = Ask("C_Item.GetItemCount", gem[2])
+            if have == nil or have > 0 then any = true end
+        end
+        if best and not any then put("Mana gem", "None", amber[1], amber[2], amber[3], itemIcon(best)) end
+        if used == 0 and moving then put("Reminders", "All good", 0.259, 0.788, 0.576) end
+    elseif look and RG.class.reminders == "shaman" then
+        -- Rockbiter comes first, at level 1.
+        local left = (Ask("C_SpellBook.IsSpellKnown", 8017) or Ask("IsPlayerSpell", 8017) or (Ask("UnitLevel", "player") or 0) >= 10) and poisonLeft(HANDS[1], now)
+        if left and left <= 0 then put("Weapon", "No buff", red[1], red[2], red[3], itemIcon(HANDS[1].item))
+        elseif left and left < LOW then put("Weapon", left < 60 and "Under 1 min" or ("%d min left"):format(math.ceil(left / 60)), amber[1], amber[2], amber[3], itemIcon(HANDS[1].item)) end
+        if used == 0 and moving then put("Reminders", "All good", 0.259, 0.788, 0.576) end
     elseif (look or city) and (Ask("UnitLevel", "player") or 0) >= 20 then
         -- Poisons wait until you leave. Flash Powder is the other way round: it matters most where you can buy it.
         for _, hand in ipairs(look and HANDS or {}) do

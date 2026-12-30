@@ -175,3 +175,38 @@ Ours, not the simulator's:
 - The fighting style by talents: Strider Kick means melee. Lacerating Strikes, or Savage Strikes with Predator's Edge, means weaving.
 - Leveling uses the same order with what you know. The simulator only plays level 60.
 - Which creatures are immune to Serpent Sting is learned: the game says "immune", or the sting doesn't show up twice in a row.
+
+## Mage and Shaman (0.10.0)
+
+Sources: WoWSims Forever 98b4a38, `ui/specs/mage/dps/apls` (arcane, arcaneFireFill, deepFire, ffb, frost), `ui/specs/shaman/elemental/defaults.siml`, `ui/specs/shaman/enhancement/defaults.siml`, `sim/mage`, `sim/shaman`. Talent trees from `ui/sim/talents/trees`. Tested in the simulator and in the stand-in game, not yet in the real one.
+
+Damage per second in that simulator, pre-raid gear, 2000 fights each. "None" is without buffs (mage: own Intellect), "full" is with all raid buffs. The simulator's list, then the change:
+
+| Change, and why | Fight | None | Full |
+|---|---|---|---|
+| Frostfire: Pyroblast and Fire Blast before Scorch | 12 / 40 / 180 s | 538 to 678, 641 to 659, 362 to 355 | 620 to 775, 728 to 753, 580 to 573 |
+| Fire: no Scorch stacking and no Arcane Blast on ordinary creatures | 12 / 20 / 40 s | 713 to 809, 679 to 772, 748 to 719 | 810 to 899, 775 to 863, 849 to 813 |
+| Arcane: Arcane Blast above three charges only from 60% mana, else Scorch | 12 / 90 / 180 s | 1031 to 1031, 625 to 626, 433 to 451 | 1182 to 1182, 774 to 774, 702 to 710 |
+| Elemental: no Chain Lightning on one enemy (with Searing and Mana Spring) | 20 / 40 / 180 s | 607 to 612, 611 to 604, 490 to 546 | 690 to 696, 693 to 689, 666 to 661 |
+
+Totems, seconds against damage of your own (Elemental without buffs, 12 / 40 / 180 s): none 602 / 618 / 450, Searing 539 / 641 / 459, Strength and Windfury 423 / 576 / 435. So none on ordinary creatures, a fire totem on an elite alone, the rest for a group or, in melee, for yourself. An Enhancement shaman without buffs gains from Magma, Strength and Windfury even at 12 seconds (549 to 576), but that is with level 60 gear and costs mana that a leveling shaman needs for the next fight.
+
+Ours, not the simulator's:
+- The school or way of fighting follows the tree with the most points. With no points a mage plays Frostbolt from level 4 on, a shaman fights in melee.
+- Arcane before Arcane Blast (level 20) plays Frostbolt. A frost mage without Ice Lance uses Fire Blast above 40% mana.
+- Alone against ordinary creatures a shaman in melee keeps 30% mana for heals: no shocks below that.
+- Evocation at 10% mana or less, 5% for Frost, or when the next spell can't be paid.
+- Flamestrike from four enemies, for Arcane and Fire. Blizzard from three for Frost, as in the simulator. The simulator has no list for several enemies for the other specs. There (20, 40 and 90 s), with three targets Flamestrike won only for Fire and Frostfire at 20 s. With five it won at every length for Arcane fire, Fire and Frostfire. Four was not simulated, it's the step between.
+- Immunity goes by school. The game says "immune" right after your spell. Once something else hurts that enemy within six seconds, it is remembered for its kind. A hit of that school forgets it.
+- Out of mana: the wand, if you carry one.
+
+What stands in for hidden effects in fights:
+- Arcane Charges: the live price of Arcane Blast. Missile Barrage: Arcane Missiles is free while other spells are not. Heating Up: the live cast time of Pyroblast. Maelstrom Weapon: the live cast time of Lightning Bolt.
+- Fingers of Frost changes neither. It shows only if the game lights up Ice Lance or puts its art on the screen.
+- Totems: `GetTotemInfo` when it can be read, otherwise your own casts. Strength of Earth or Mana Spring gone from you means you walked off.
+
+Not confirmed in the game:
+- That prices and cast times go on following these effects while the effects are hidden, and that the game lights up anything for Fingers of Frost or Missile Barrage.
+- Whether plain Attack tells its reach. A shaman without Stormstrike is taken to be close when it doesn't.
+- The order of the four totem slots (fire, earth, water, air, from the client's own constants).
+- Winter's Chill and Fire Vulnerability: with effects hidden, the stacks are counted from your casts and the talent's chance.

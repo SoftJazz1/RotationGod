@@ -241,6 +241,19 @@ local function fightPage()
         switch(f, "Open from Stealth", "stealth", "Suggests Stealth before the fight.")
         switch(f, "Vanish for a second Garrote", "vanish", "With the big cooldowns, in a group only.")
         switch(f, "Thistle Tea", "items", "When you carry some and run dry.")
+    elseif RG.className == "MAGE" then
+        choice(f, "School", "school", { { "Auto", "auto" }, { "Arcane", "arcane" }, { "Fire", "fire" }, { "Frost", "frost" } }, "Auto goes by your talents.")
+        close(f)
+        f = card(p)
+        switch(f, "Step in for Cone of Cold", "cone", "Frost only. Off: you stay at range, for less damage.")
+        switch(f, "Mana gems", "items", "When you carry one and nothing of it is wasted.")
+        switch(f, "Count enemies", "count", "By their nameplates. Three or more: Blizzard. Four or more: Flamestrike.")
+    elseif RG.className == "SHAMAN" then
+        choice(f, "Fight", "form", { { "Auto", "auto" }, { "Ranged", "ranged" }, { "Melee", "melee" } }, "Auto goes by your talents.")
+        close(f)
+        f = card(p)
+        switch(f, "Totems", "totems", "Against elites and bosses. Magma Totem for several enemies too.")
+        switch(f, "Count enemies", "count", "By their nameplates. Two or more: Chain Lightning, or Fire Nova up close.")
     else
         choice(f, "Fight", "style", { { "Auto", "auto" }, { "Ranged", "ranged" }, { "Weave", "weave" }, { "Melee", "melee" } }, "Auto goes by your talents.")
         close(f)
@@ -274,6 +287,10 @@ local function alertPage()
         switch(f, "Pick Lock button", "locks", "Shows when a box in your bags can be picked. One click picks the lock, the next one opens it. Not in fights or at shops.")
     elseif RG.className == "HUNTER" then
         switch(f, "Pet and ammo", "poisons", "A small window when something is missing. Not while resting.")
+    elseif RG.className == "MAGE" then
+        switch(f, "Mana gem", "poisons", "A small window when you carry none. Not while resting.")
+    elseif RG.className == "SHAMAN" then
+        switch(f, "Weapon buff", "poisons", "A small window when it's missing or about to run out. Not while resting.")
     end
     switch(f, "Gold tracker", "gold", "A thin strip with the gold you made, how much that is an hour, and for how long. Goes on after a logout, until you press reset. Drag it anywhere.", function() RG.Gold() end)
     switch(f, "New version", "updates", "One line in chat when someone in your guild or group has a newer one. They see your version number, nothing else.")

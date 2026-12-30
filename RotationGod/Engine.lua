@@ -17,12 +17,15 @@ function Engine.Copy(s)
     local new = copy(s)
     new.cd, new.buff, new.debuff = copy(s.cd), copy(s.buff), copy(s.debuff)
     if s.usable then new.usable = copy(s.usable) end
+    if s.stack then new.stack = copy(s.stack) end
     return new
 end
 
 -- Seconds left, 0 when it isn't up or has run out.
 function Engine.Buff(s, key) return math.max(0, (s.buff[key] or 0) - s.t) end
 function Engine.Debuff(s, key) return math.max(0, (s.debuff[key] or 0) - s.t) end
+-- How often an effect of yours has stacked up, 0 when it has run out.
+function Engine.Stack(s, key) return s.stack and Engine.Buff(s, key) > 0 and s.stack[key] or 0 end
 function Engine.Wait(s, key) return math.max(0, (s.cd[key] or 0) - s.t) end
 function Engine.Ready(s, key) return s.known[key] and Engine.Wait(s, key) <= 0.001 or false end
 
@@ -52,7 +55,8 @@ end
 
 -- Seconds the cast takes. The game's own number when it could be read.
 function Engine.CastTime(class, s, key)
-    return s.castTime and s.castTime[key] or class.spells[key].cast or 0
+    local takes = s.castTime and s.castTime[key] or class.spells[key].cast or 0
+    return class.CastTime and class.CastTime(s, key, takes) or takes
 end
 
 -- What a cast does to the fight. landed: the game just reported it, so its cast time has passed already.
@@ -68,13 +72,14 @@ function Engine.Cast(class, s, key, landed)
         -- Some abilities share one cooldown.
         if spell.group then for other, one in pairs(class.spells) do if one.group == spell.group then s.cd[other] = s.t + whole end end end
     end
-    if not spell.offGCD and not (landed and takes > 0) then s.gcd = math.max(began + (class.gcd or 1), s.t) end
-    if spell.channel then s.gcd = s.t + spell.channel end
+    if not spell.offGCD and not (landed and takes > 0) then s.gcd = math.max(began + (spell.gcd or class.gcd or 1), s.t) end
+    if spell.channel then s.gcd = s.t + (type(spell.channel) == "function" and spell.channel(s) or spell.channel) end
     if spell.proc and s.usable then s.usable[key] = nil end
     if spell.finisher then s.cp = 0 end
     if spell.breaksStealth then s.stealth, s.combat = false, true end
     if class.AfterCast then class.AfterCast(s, spell) end
     if spell.effect then spell.effect(s, points) end
+    if class.Settle then class.Settle(s, spell) end
     s.cp = math.min(5, s.cp + (type(spell.points) == "function" and spell.points(s) or spell.points or 0))
     s.energy = math.min(s.maxEnergy, s.energy)
     s.fought = s.fought or (s.combat and s.t or nil)

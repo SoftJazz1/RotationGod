@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.10.0
+
+- **New: Mage.** Arcane, Fire, Frostfire and Frost, from level 1 to 60. Mana bar, mana gems, a reminder when you carry none, Blizzard and Flamestrike for several enemies, and another school when an enemy is immune to yours.
+- **New: Shaman.** Elemental and Enhancement, from level 1 to 60. Totems against elites and bosses, Lightning Bolt at five Maelstrom Weapon, Chain Lightning for several enemies, and a reminder for your weapon buff.
+- **Talents:** ten builds for the two new classes.
+
+**Known limits**
+
+- Mage and Shaman are tested in a simulation so far, not in the game.
+- Shaman shows damage only, no healing: the game hides health from addons. A Restoration shaman gets Flame Shock and Lightning Bolt.
+- In dungeon fights your effects are hidden. Heating Up, Missile Barrage, Arcane Charges and Maelstrom Weapon are then read from prices and cast times. For Fingers of Frost that only works if the game lights up a button for it.
+- Totems you put down for an ordinary creature are not suggested. Lower ranks to save mana are not suggested either.
+
 ## 0.9.7
 
 - **Gold tracker:** your session now goes on after you log out, until you press reset. The time you're logged out doesn't count, and every character has its own session.

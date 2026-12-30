@@ -1,4 +1,4 @@
-"""RotationGod's tests, over a stand-in rogue and hunter game. A simulation, not the game. Run: python tests/test_rotationgod.py [picture folder]"""
+"""RotationGod's tests, over a stand-in game for each class. A simulation, not the game. Run: python tests/test_rotationgod.py [picture folder]"""
 import sys, time
 import harness as H
 passed = failed = 0
@@ -212,7 +212,7 @@ for k in (0, 3, 6):
 lua.execute('RG.Set("upcoming", 3)')
 check('hidden without a target', not (lua.execute('Target(nil) Sim.Wait(0.2)') or lua.eval('RG.bar:IsShown()')))
 lua.execute('Fr = Enemy() Fr.friend = true Target(Fr) Sim.Wait(0.2)'); check('hidden on a friend', not lua.eval('RG.bar:IsShown()'))
-lua = H.boot('Game.class = { "Mage", "MAGE", 8 }'); lua.execute('Sim.Wait(0.3) RotationGodMinimapButton:Click()'); check('other classes: no errors, settings open', lua.eval('RotationGodSettings:IsShown()'))
+lua = H.boot('Game.class = { "Priest", "PRIEST", 5 }'); lua.execute('Sim.Wait(0.3) RotationGodMinimapButton:Click()'); check('other classes: no errors, settings open', lua.eval('RotationGodSettings:IsShown()'))
 lua = H.boot('Combat() Game.talents = {} C_Traits = nil '); lua.execute('Target(Enemy()) Sim.Wait(0.2)'); check('works without the talent list', len(lua.eval('Shown()')) > 5)
 lua = H.boot('Game.known = { [1752] = "Sinister Strike", [2098] = "Eviscerate" } Costs[1752] = 45 Costs[2098] = 35 '); lua.execute('Target(Enemy()) Sim.Wait(0.2)')
 check('level 1: Sinister Strike', lua.eval('Shown()') == 'SinisterStrike SinisterStrike SinisterStrike SinisterStrike', lua.eval('Shown()'))
@@ -295,7 +295,7 @@ lua.execute('PlayerSpellsFrame.TalentsFrame.inspecting = false Game.free = 0 Gam
 check('the second spec tab is judged on its own', lua.eval('Marks()') == '16511-1', lua.eval('Marks()'))
 lua = start('Combat', 'Build("") RotationGodDB = {} '); check('no points yet', 'Pick a spec' in say(lua), say(lua))
 lua = H.boot('Combat() C_Traits = nil '); check('unreadable talents say so', "can't be read" in say(lua) and not lua.execute('RotationGodMinimapButton:Click()'), say(lua))
-lua = H.boot('Game.class = { "Mage", "MAGE", 8 }'); lua.execute('PlayerSpellsFrame = { TalentsFrame = CreateFrame("Frame") } Sim.Fire("ADDON_LOADED", "Blizzard_PlayerSpells") RotationGodMinimapButton:Click()'); check('other classes: no talent advice', lua.eval('RotationGodTalentMarks == nil'))
+lua = H.boot('Game.class = { "Priest", "PRIEST", 5 }'); lua.execute('PlayerSpellsFrame = { TalentsFrame = CreateFrame("Frame") } Sim.Fire("ADDON_LOADED", "Blizzard_PlayerSpells") RotationGodMinimapButton:Click()'); check('other classes: no talent advice', lua.eval('RotationGodTalentMarks == nil'))
 lua = start('Combat'); lua.execute('RotationGodMinimapButton:Click() RG.Set("spec", 2)')
 seen = lua.eval("""(function() local n = {} for _, f in ipairs(Sim.frames) do if f.label and f._shown and f._parent._shown and ({ ["Sinister Strike"] = 1, Venom = 1, Mutilate = 1, ["Death Mark"] = 1 })[f.label:GetText()] then n[#n + 1] = f.label:GetText() end end return table.concat(n, ",") end)()""")
 check('settings: only the picked spec shows its builds', set(seen.split(',')) == {'Sinister Strike', 'Venom'}, seen)
@@ -375,7 +375,7 @@ g.execute('Game.money = 1130000 - 25010 Sim.Fire("PLAYER_MONEY") Sim.Wait(1)'); 
 g.execute('RotationGodGoldReset:Click() Sim.Wait(0.1)'); check('reset', g.eval('Strip()') == 'Session 0c, Per hour -, 0m 00s', g.eval('Strip()'))
 g.execute('Sim.now = Sim.now + 7265 Sim.Wait(1)'); check('hours', g.eval('Strip()').endswith(', 2h 01m'), g.eval('Strip()'))
 g.execute('GetMoney = function() return Hidden(5) end Sim.Wait(2)'); check('hidden money: no errors', True)
-g = gold('', True, 'hunter', 'Marks'); check('hunter has it too', g.eval('Strip()') != ''); m = H.boot('Game.class = { "Mage", "MAGE", 8 } ' + GOLD + 'RotationGodDB = { gold = true } '); m.execute('Enter(true) Sim.Wait(0.1) RotationGodMinimapButton:Click()'); check('and classes without a rotation', m.eval('Strip()') != '')
+g = gold('', True, 'hunter', 'Marks'); check('hunter has it too', g.eval('Strip()') != ''); m = H.boot('Game.class = { "Priest", "PRIEST", 5 } ' + GOLD + 'RotationGodDB = { gold = true } '); m.execute('Enter(true) Sim.Wait(0.1) RotationGodMinimapButton:Click()'); check('and classes without a rotation', m.eval('Strip()') != '')
 g = gold(); g.execute('local p = RotationGodGold p.StopMovingOrSizing = function(s) s:ClearAllPoints() s:SetPoint("TOP", UIParent, "TOP", 200, -100) end p._scripts.OnDragStop(p)'); check('stays where it was dragged', tuple(g.eval('RG.db.goldAt').values()) == (200, -100)); g.execute('RG.ResetPlace()'); check('gold strip: reset position', g.eval('RG.db.goldAt') is None)
 for loaded in ('true', 'false'):
     for money in (0, 5, 116635, 98765432, -98765432):
@@ -577,18 +577,128 @@ lua = hunt('Marks'); lua.execute('RotationGodMinimapButton:Click()'); t = lua.ev
 check('hunter settings', all(x in t for x in ("Hunter's Mark", 'Count enemies', 'Pet and ammo', 'Mana bar', 'Weave', 'Marks')) and 'Backstab' not in t and 'Combo points' not in t, t)
 if len(sys.argv) > 1: H.shot(lua, sys.argv[1] + '/hunter_settings.png', (300, 0, 1280, 800))
 
+# Mage and shaman: every build for 75 seconds on a boss. Press fails the test when the game would refuse
+BLIND = 'Game.hide = { power=true, auras=true, cooldowns=true, guid=true, totems=true } '
+def cast(game, spec, setup='', kind='worldboss', group=True):
+    lua = H.boot(('Game.group = true ' if group else '') + (spec + '() ' if spec else '') + setup, game); lua.execute('Target(Enemy("%s")) Sim.Wait(0.3)' % kind); return lua
+def pressed(lua, s=75, walks='true'): return [r[1] for r in lua.eval('Follow(%d, %s)' % (s, walks)).values()]
+RICH = 'Game.mana = 60000 Game.maxMana = 60000 '
+for spec, points, plays, must, never in (
+        ('Arcane', '35/13/3', 'arcane', 'ArcaneWrath ArcaneBlast ArcaneMissiles FireBlast ArcanePower PresenceOfMind EluneLight', 'Fireball Frostbolt Pyroblast'),
+        ('ArcaneFire', '32/16/3', 'arcane', 'ArcaneWrath ArcaneBlast ArcaneMissiles FireBlast Pyroblast ArcanePower PresenceOfMind', 'Fireball Frostbolt'),
+        ('Fire', '16/32/3', 'fire', 'Scorch FireBlast Pyroblast Fireball ArcaneBlast Combustion', 'Frostbolt ArcaneWrath'),
+        ('Frostfire', '0/29/22', 'fire', 'Scorch FireBlast Pyroblast FrostfireBolt', 'Fireball Frostbolt IceLance'),
+        ('Frost', '18/0/33', 'frost', 'Frostbolt ConeOfCold IceBarrier ColdSnap', 'Fireball Scorch FireBlast')):
+    lua = cast('mage', spec, RICH); name, text, total = lua.eval('RG.Tracker.Spec()'); check(spec + ' mage talents', text == points and total == 51, text); n = pressed(lua)
+    check(spec + ' mage: plays its school', lua.eval('RG.Tracker.model.style') == plays); check(spec + ' mage: uses its spells', set(must.split()) <= set(n), n); check(spec + ' mage: nothing from other schools', not set(never.split()) & set(n), n)
+    check(spec + ' mage: armor and Intellect once', n[:2] == ['ArcaneIntellect', 'MageArmor'] and n.count('MageArmor') == 1, n); check(spec + ' mage: keeps going', len(n) >= 30, len(n))
+    log = [list(r.values()) for r in lua.eval('Game.log').values()]
+    check(spec + ' mage: Arcane Missiles only free', all(r[2] == 0 for r in log if r[0] == 'ArcaneMissiles'), log); check(spec + ' mage: later Pyroblasts with three Heating Up', all(r[4] == 3 for r in log[4:] if r[0] == 'Pyroblast'), log)
+    check(spec + ' mage: report', 'plays auto (now %s)' % plays in lua.eval('RG.Report.Text()'))
+    dark = cast('mage', spec, RICH + BLIND); h = pressed(dark); check(spec + ' mage, values hidden: the same spells', set(must.split()) - {'IceLance'} <= set(h) and not set(never.split()) & set(h) and abs(len(h) - len(n)) <= 5, h)
+    log = [list(r.values()) for r in dark.eval('Game.log').values()]
+    check(spec + ' mage, hidden: Missile Barrage seen by its price', all(r[2] == 0 for r in log if r[0] == 'ArcaneMissiles'), log); check(spec + ' mage, hidden: Heating Up seen by cast time', all(r[4] == 3 for r in log[4:] if r[0] == 'Pyroblast'), log)
+
+# Mage: details
+lua = cast('mage', 'Fire', RICH); n = pressed(lua, 60); cut = n[:n.index('Combustion')]; check('five Scorches before Combustion', cut.count('Scorch') >= 5, n)
+lua = cast('mage', 'Fire', RICH, 'normal', False); n = pressed(lua, 40); check('ordinary creature: no Scorch, no cooldowns', not {'Scorch', 'Combustion', 'EluneLight', 'ArcaneBlast'} & set(n) and {'Fireball', 'FireBlast', 'Pyroblast'} <= set(n), n)
+lua = cast('mage', 'Frost', RICH + 'RotationGodDB = { cone = false } '); check('Cone of Cold switched off', 'ConeOfCold' not in pressed(lua, 60))
+lua = cast('mage', 'Frost', RICH, 'normal', False); check('cone after five chills', 'ConeOfCold' in pressed(lua, 40)); lua = cast('mage', 'Frost', RICH + BLIND); check('hidden: cone still comes', 'ConeOfCold' in pressed(lua, 60))
+for choice, want in (('arcane', 'ArcaneWrath'), ('fire', 'Fireball'), ('frost', 'Frostbolt')):
+    lua = cast('mage', 'Arcane', RICH + 'RotationGodDB = { school = "%s" } ' % choice); check('school by hand: ' + choice, want in pressed(lua, 40) and lua.eval('RG.Tracker.model.style') == choice)
+for adds, spec, want in ((3, 'Fire', 'Flamestrike'), (4, 'Arcane', 'Flamestrike'), (2, 'Frost', 'Blizzard')):
+    check('%d more enemies, %s: %s' % (adds, spec, want), want in pressed(cast('mage', spec, RICH + 'Game.adds = %d ' % adds, 'elite'), 30)); check('counting off, ' + spec, want not in pressed(cast('mage', spec, RICH + 'Game.adds = %d RotationGodDB = { count = false } ' % adds, 'elite'), 30)); check('alone, ' + spec, want not in pressed(cast('mage', spec, RICH, 'elite'), 30))
+lua = cast('mage', 'Fire', 'Game.mana = 900 Game.maxMana = 6000 Game.items[8008] = 1 Game.combat = true '); check('a mana gem when low', pressed(lua, 5)[0] == 'ManaRuby')
+lua = cast('mage', 'Fire', 'Game.mana = 900 Game.maxMana = 6000 Game.items[8008] = 1 Game.combat = true RotationGodDB = { items = false } '); check('gems switched off', 'ManaRuby' not in pressed(lua, 5))
+lua = cast('mage', 'Fire', 'Game.mana = 100 Game.maxMana = 6000 Game.combat = true Game.manaRegen = 0 '); n = pressed(lua, 12); check('dry: Evocation', n[0] == 'Evocation', n)
+lua = cast('mage', 'Fire', 'Game.mana = 0 Game.maxMana = 6000 Game.combat = true Game.manaRegen = 0 Game.cd.ev = { Sim.now, 480 } '); check('dry, no Evocation: the wand', pressed(lua, 6)[0] == 'Shoot')
+lua = cast('mage', 'Fire', 'Game.mana = 0 Game.maxMana = 6000 Game.combat = true Game.manaRegen = 0 Game.cd.ev = { Sim.now, 480 } Game.gear[18] = nil '); check('no wand: nothing it cannot do', lua.eval('RG.plan[1] == nil or RG.plan[1].poor == true'))
+for school, spec, want, off in ((4, 'Fire', 'Frostbolt', 'Fireball'), (16, 'Frost', 'Fireball', 'Frostbolt')):
+    for hid in ('', BLIND):
+        lua = cast('mage', spec, RICH + hid + 'Game.immuneTo = { [%d] = true } ' % school, 'elite'); n = pressed(lua, 40); check('immune to school %d%s: the other one' % (school, ', hidden' if hid else ''), n.count(want) >= 5 and n[8:].count(off) <= 3, n)
+        if not hid: check('remembered by kind', lua.eval('next(RotationGodDB.noSchool) ~= nil and next(RotationGodDB.noBleed) == nil')); check('and in the report', 'Immune to a school' in lua.eval('RG.Report.Text()'))
+lua = cast('mage', 'Fire', RICH, 'elite'); lua.execute('Sim.Fire("UNIT_COMBAT", "target", "IMMUNE", "", 0, 16) Sim.Wait(1)'); check("someone else's frost says nothing", lua.eval('RG.Tracker.model.no[16] == nil and RG.Tracker.model.no[4] == nil'))
+lua = cast('mage', 'Arcane', RICH + BLIND); lua.execute('Game.combat = true Sim.Wait(1) for i = 1, 3 do Press("ArcaneBlast") Sim.Wait(0.1) end Sim.Wait(0.6)'); check('hidden: Arcane Charges by price', lua.eval('RG.Tracker.model.stack.charges') == 3, lua.eval('RG.Tracker.model.stack.charges')); check('its full price is the lowest', lua.eval('RG.Tracker.model.cost.arcaneBlast') == 195, lua.eval('RG.Tracker.model.cost.arcaneBlast'))
+lua = cast('mage', 'Arcane', RICH + BLIND); lua.execute('Game.combat = true Sim.Wait(1) Gain(12536, 15) Sim.Wait(1)'); check('hidden: Clearcasting is not taken for Missile Barrage', lua.eval('RG.Engine.Buff(RG.Tracker.model, "barrage")') == 0)
+lua = cast('mage', 'Frost', RICH + BLIND + 'Game.glow = true '); lua.execute('Game.combat = true Sim.Wait(1) Gain(400669, 15) Game.stacks[400669] = 2 Sim.Wait(0.6)'); check('hidden: Fingers of Frost by its glow', lua.eval('RG.Tracker.model.stack.fingers') == 2); lua.execute('Lose(400669) Sim.Wait(0.6)'); check('and gone with it', lua.eval('RG.Engine.Buff(RG.Tracker.model, "fingers")') == 0)
+lua = cast('mage', 'Frost', RICH + BLIND); lua.execute('Game.combat = true Sim.Wait(1) Sim.Fire("SPELL_ACTIVATION_OVERLAY_SHOW", 400669) Sim.Wait(0.6)'); check('or by the art on screen', lua.eval('RG.Tracker.model.stack.fingers') == 2)
+lua = cast('mage', 'Fire', RICH); lua.execute('Press("Fireball", 1) Sim.Wait(0.3)'); check('an interrupted Fireball uses nothing up', lua.eval('RG.Tracker.model.casting == nil'))
+
+# Mage while leveling: only what is known, never a dead end
+for level in (1, 4, 6, 8, 14, 20, 22, 30, 34, 40, 50, 59):
+    for build in ('', '-55500000', '--0535', '05020522') if level >= 20 else ('',):
+        for hid in ('', BLIND):
+            lua = cast('mage', '', 'Level(%d) Build("%s") %s' % (level, build, RICH) + hid, 'normal', False); n = pressed(lua, 25); tag = 'mage level %d %s%s: ' % (level, build, ' hidden' if hid else '')
+            check(tag + 'always something', lua.eval('#RG.plan') > 0 and len(n) >= 9, n); check(tag + 'no slow or big spells', not {'Scorch', 'Evocation', 'EluneLight', 'Flamestrike', 'Blizzard'} & set(n), n)
+            check(tag + 'armor once', sum(n.count(a) for a in ('FrostArmor', 'IceArmor', 'MageArmor')) == 1, n); check(tag + 'its main spell', ('Fireball' if level < 4 or build.startswith('-5') else 'Frostbolt') in n, n)
+
+# Shaman: every build for 75 seconds on a boss
+for spec, points, plays, must, never in (
+        ('Elemental', '31/4/16', 'ranged', 'WaterShield FlameShock LightningBolt LightningMastery BloodFury WindfuryTotem StrengthOfEarthTotem ManaSpringTotem SearingTotem', 'EarthShock ChainLightning Stormstrike LightningShield MagmaTotem'),
+        ('Focus', '32/11/8', 'ranged', 'LightningShield FlameShock LightningBolt LightningMastery SearingTotem', 'EarthShock ChainLightning Stormstrike WaterShield'),
+        ('Enhance', '17/33/1', 'melee', 'LightningShield Stormstrike FlameShock EarthShock LightningBolt FireNova MagmaTotem WindfuryTotem StrengthOfEarthTotem RageOfTheFarseer', 'ChainLightning SearingTotem'),
+        ('Resto', '0/0/51', 'ranged', 'WaterShield FlameShock LightningBolt SearingTotem', 'EarthShock ChainLightning Stormstrike')):
+    lua = cast('shaman', spec, RICH); name, text, total = lua.eval('RG.Tracker.Spec()'); check(spec + ' shaman talents', text == points and total == 51, text); n = pressed(lua)
+    check(spec + ' shaman: fights the way its talents ask', lua.eval('RG.Tracker.model.style') == plays); check(spec + ' shaman: uses its spells', set(must.split()) <= set(n), n); check(spec + ' shaman: nothing else', not set(never.split()) & set(n), n)
+    check(spec + ' shaman: long totems once', all(n.count(t) == 1 for t in ('WindfuryTotem', 'StrengthOfEarthTotem', 'ManaSpringTotem')), n); check(spec + ' shaman: keeps going', len(n) >= 22, len(n))
+    log = [list(r.values()) for r in lua.eval('Game.log').values()]; at = [r[1] for r in log if r[0] == 'FlameShock']; check(spec + ' shaman: Flame Shock runs out first', all(b - a >= 11.9 for a, b in zip(at, at[1:])), at)
+    if plays == 'melee': check('Lightning Bolt at five Maelstrom Weapon', all(r[6] == 5 for r in log if r[0] == 'LightningBolt'), log)
+    check(spec + ' shaman: report', 'plays auto (now %s)' % plays in lua.eval('RG.Report.Text()'))
+    dark = cast('shaman', spec, RICH + BLIND); h = pressed(dark); check(spec + ' shaman, values hidden: the same', abs(len(h) - len(n)) <= 2 and all(abs(h.count(x) - n.count(x)) <= 2 for x in set(h + n)), (n, h))
+    if plays == 'melee': check('hidden: Maelstrom Weapon by cast time', 'LightningBolt' in h and all(r[6] == 5 for r in (list(r.values()) for r in dark.eval('Game.log').values()) if r[0] == 'LightningBolt'))
+
+# Shaman: details
+TOTEMS = {'SearingTotem', 'MagmaTotem', 'WindfuryTotem', 'StrengthOfEarthTotem', 'ManaSpringTotem', 'GraceOfAirTotem', 'ManaTideTotem'}
+for spec in ('Elemental', 'Enhance'):
+    check(spec + ': no totems for an ordinary creature', not TOTEMS & set(pressed(cast('shaman', spec, RICH, 'normal', False), 30))); check(spec + ': totems switched off', not TOTEMS & set(pressed(cast('shaman', spec, RICH + 'RotationGodDB = { totems = false } '), 30)))
+    alone = set(pressed(cast('shaman', spec, RICH, 'elite', False), 30)); check(spec + ': an elite alone gets a fire totem', bool({'SearingTotem', 'MagmaTotem'} & alone) and ('WindfuryTotem' in alone) == (spec == 'Enhance'), alone)
+lua = cast('shaman', 'Elemental', RICH + 'Game.adds = 2 ', 'elite'); n = pressed(lua, 30); check('several, at range: Chain Lightning, no Magma Totem', 'ChainLightning' in n and not {'MagmaTotem', 'FireNova'} & set(n), n)
+lua = cast('shaman', 'Elemental', RICH + 'Game.adds = 2 Game.distance = 4 ', 'elite'); n = pressed(lua, 30); check('several, up close: Magma Totem and Fire Nova', {'ChainLightning', 'MagmaTotem', 'FireNova'} <= set(n), n)
+lua = cast('shaman', 'Enhance', RICH + 'Game.adds = 2 ', 'normal', False); n = pressed(lua, 30); check('melee, several ordinary ones: Magma Totem and Fire Nova', {'MagmaTotem', 'FireNova'} <= set(n), n)
+lua = cast('shaman', 'Elemental', 'Game.mana = 2000 Game.maxMana = 6000 Game.combat = true '); check('Mana Tide below half', pressed(lua, 6)[0] == 'ManaTideTotem')
+for choice in ('ranged', 'melee'): lua = cast('shaman', 'Elemental' if choice == 'melee' else 'Enhance', 'RotationGodDB = { form = "%s" } ' % choice); check('fight by hand: ' + choice, lua.eval('RG.Tracker.model.style') == choice)
+lua = cast('shaman', 'Enhance', RICH); pressed(lua, 20); lua.execute('Game.away = true Sim.Wait(1)'); n = pressed(lua, 12); check('walked away from the totems: put down again, once', all(n.count(t) == 1 for t in ('WindfuryTotem', 'ManaSpringTotem')), n)
+lua = cast('shaman', 'Enhance', RICH); pressed(lua, 20); lua.execute('Game.away = true Game.noAttack = true Sim.Wait(1)'); n = pressed(lua, 40); check("a buff that never shows is no reason to repeat a totem", n.count('StrengthOfEarthTotem') <= 1, n)
+lua = cast('shaman', 'Enhance', RICH); pressed(lua, 20); lua.execute('Game.combat = false Sim.Wait(12) Target(Enemy("worldboss")) Sim.Wait(0.2)'); n = pressed(lua, 12); check('next fight: a new fire totem', 'MagmaTotem' in n, n)
+lua = cast('shaman', 'Elemental', RICH + 'Game.immuneTo = { [8] = true } ', 'elite'); n = pressed(lua, 40); check('immune to lightning: a try or two, then fire', n.count('LightningBolt') <= 6 and 'FlameShock' in n, n)
+lua = cast('shaman', 'Elemental', RICH + 'Game.immuneTo = { [4] = true } ', 'elite'); n = pressed(lua, 40); check('immune to fire: one Flame Shock', n.count('FlameShock') <= 3 and n.count('LightningBolt') >= 8, n)
+
+# Shaman while leveling
+for level in (1, 4, 8, 10, 14, 20, 26, 32, 40, 50, 59):
+    for build in ('', '05335', '-0550301100', '--5533') if level >= 20 else ('',):
+        for hid in ('', BLIND, 'Game.noAttack = true '):
+            lua = cast('shaman', '', 'Level(%d) Build("%s") %s' % (level, build, RICH) + hid, 'normal', False); n = pressed(lua, 25); tag = 'shaman level %d %s%s: ' % (level, build, ' hidden' if hid == BLIND else ' no reach' if hid else '')
+            check(tag + 'pulls with Lightning Bolt', [x for x in n if x != 'LightningShield'][0] == 'LightningBolt', n); check(tag + 'no totems, no cooldowns', not (TOTEMS | {'BloodFury', 'ChainLightning'}) & set(n), n)
+            check(tag + 'shield once', n.count('LightningShield') == (level >= 8), n); check(tag + 'shocks', ('FlameShock' in n) == (level >= 10) and (level < 4 or 'EarthShock' in n or 'LightningBolt' in n[4:]), n)
+
+# Mage and shaman: reminders, settings, talents, pictures
+def said(game, setup):
+    lua = cast(game, '', 'IsResting = function() return Game.rest end ' + setup); lua.execute('Sim.Wait(1)'); return lua.eval('(function() local t = {} for _, f in ipairs(Sim.frames) do if f._parent == RotationGodPoisons and f._shown and f.hand and RotationGodPoisons._shown then t[#t + 1] = f.hand:GetText() .. ": " .. f.say:GetText() end end return table.concat(t, ", ") end)()')
+for game, setup, want in (('mage', '', ''), ('mage', 'Game.known[759] = "x" Game.known[10054] = "x"', 'Mana gem: None'), ('mage', 'Game.known[10054] = "x" Game.items[8007] = 1', ''), ('mage', 'Game.known[10054] = "x" Game.rest = true', ''), ('mage', 'Game.known[10054] = "x" RotationGodDB = { poisons = false }', ''),
+        ('shaman', '', 'Weapon: No buff'), ('shaman', 'Game.imbue = { [0] = 1800 }', ''), ('shaman', 'Game.imbue = { [0] = 110 }', 'Weapon: 2 min left'), ('shaman', 'Game.rest = true', ''), ('shaman', 'Game.gear = {}', ''), ('shaman', 'Level(1)', '')):
+    got = said(game, setup + ' '); check('%s reminder: %s' % (game, setup or 'nothing special'), got == want, got)
+for game, spec, want in (('mage', 'Fire', ('School', 'Step in for Cone of Cold', 'Mana gems', 'Count enemies', 'Mana gem', 'Mana bar', 'Arcane')), ('shaman', 'Enhance', ('Totems', 'Count enemies', 'Weapon buff', 'Mana bar', 'Ranged', 'Enhance'))):
+    lua = cast(game, spec); lua.execute('RotationGodMinimapButton:Click()'); t = lua.eval('(function() local t = {} for _, f in ipairs(Sim.frames) do for _, c in ipairs(f._children) do if c._text then t[#t + 1] = c._text end end end return table.concat(t, "|") end)()')
+    check(game + ' settings', all(x in t for x in want) and 'Backstab' not in t and "Hunter's Mark" not in t, t)
+for game, specs, count in (('mage', ('Arcane', 'ArcaneFire', 'Fire', 'Frostfire', 'Frost'), 6), ('shaman', ('Elemental', 'Focus', 'Enhance', 'Resto'), 4)):
+    for spec in specs: lua = cast(game, spec); check(spec + ': its own build is recognised, nothing to fix', lua.eval('RG.Talents.Advice().missing') == 0 and lua.eval('RG.Talents.Advice().wrong') == 0, lua.eval('RG.Talents.Say(RG.Talents.Advice())'))
+    check(game + ': all builds tried', lua.eval('#RG.class.builds') == count)
+    for i in range(1, count + 1): lua = H.boot('Level(60)', game); got = lua.eval('(function() local b, have = RG.class.builds[%d], {} for p = 1, 51 do local add = RG.Talents.Next(have, b, 1) local id = next(add) if not id then return p end have[id] = (have[id] or 0) + 1 end return "all" end)()' % i); check('%s build %d can be reached point by point' % (game, i), got == 'all', got)
+if len(sys.argv) > 1:
+    for game, spec in (('mage', 'Fire'), ('shaman', 'Enhance')): lua = cast(game, spec, 'Game.known[10054] = "x" '); lua.execute('Follow(16) Sim.Wait(1.5)'); H.shot(lua, sys.argv[1] + '/%s_bar.png' % game, (440, 520, 880, 760)); lua.execute('RotationGodMinimapButton:Click() RotationGodSettings:Hide() OpenTalents()'); H.shot(lua, sys.argv[1] + '/%s_talents.png' % game, (30, 40, 1250, 780))
+
 # The settings window: tabs, whole pixels at every resolution, nothing outside its card
 TAB = 'for _, f in ipairs(Sim.frames) do if f._type == "Button" and f.label and f.label:GetText() == "%s" then f:Click() break end end '
 EDGES = '''(function() local win, k = RotationGodSettings, %s local out, n = {}, 0
     for _, o in ipairs(DrawList()) do if o.kind == "tex" and o.file:find("ui_") then n = n + 1 for _, v in ipairs({ o.l * k, o.t * k, o.r * k, o.b * k }) do if math.abs(v - math.floor(v + 0.5)) > 0.02 then out[#out + 1] = o.file:match("ui_%%S+") .. " " .. v end end end end
     return n > 50 and table.concat(out, ", ", 1, math.min(6, #out)) or "nothing drawn" end)()'''
 for wide, high, scale, want in ((2560, 1600, 1, 'ui_%S+_20'), (1280, 800, 1, '_10'), (1920, 1200, 1, '_15'), (3840, 2400, 1, '_30'), (2560, 1600, 0.7, '_15'), (1366, 854, 0.64, '_10')):
-    for game, names_ in (('rogue', ('Rotation', 'Look', 'Extras', 'Talents')), ('hunter', ('Rotation', 'Look', 'Extras', 'Talents'))):
-        lua = H.boot('Sim.wide, Sim.tall, UIParent._scale = %d, %d, 1 %s' % (wide, high, 'Subtlety()' if game == 'rogue' else 'Weave()'), game); lua.execute('UIParent.GetEffectiveScale = function() return %g end UIParent.GetHeight = function() return 800 / %g end UIParent.GetWidth = function() return 1280 / %g end RotationGodMinimapButton:Click()' % (scale, scale, scale))
+    for game, names_ in ((g, ('Rotation', 'Look', 'Extras', 'Talents')) for g in ('rogue', 'hunter', 'mage', 'shaman')):
+        lua = H.boot('Sim.wide, Sim.tall, UIParent._scale = %d, %d, 1 %s' % (wide, high, {'rogue': 'Subtlety()', 'hunter': 'Weave()', 'mage': 'Fire()', 'shaman': 'Enhance()'}[game]), game); lua.execute('UIParent.GetEffectiveScale = function() return %g end UIParent.GetHeight = function() return 800 / %g end UIParent.GetWidth = function() return 1280 / %g end RotationGodMinimapButton:Click()' % (scale, scale, scale))
         for one in names_:
             lua.execute(TAB % one); bad = lua.eval(EDGES % (high / 800)); check('whole pixels: %dx%d at %g, %s, %s' % (wide, high, scale, game, one), bad == '', bad)
         l, b, r, t = lua.eval('Rect(RotationGodSettings)'); check('fits the screen: %dx%d at %g, %s' % (wide, high, scale, game), l >= 0 and b >= 0 and r <= 1280 and t <= 800, (l, b, r, t))
-for game, spec in (('rogue', 'Subtlety'), ('hunter', 'Marks')):
+for game, spec in (('rogue', 'Subtlety'), ('hunter', 'Marks'), ('mage', 'Fire'), ('shaman', 'Enhance')):
     lua = H.boot(spec + '() Game.items[5140] = 20 ', game); lua.execute('Sim.fontsLoaded = true RotationGodMinimapButton:Click()')
     for one in ('Rotation', 'Look', 'Extras', 'Talents'):
         lua.execute(TAB % one); shown = lua.eval('(function() local n = "" for _, p in ipairs(RotationGodSettings.pages) do if p._shown then n = n .. p.name end end return n end)()'); check(game + ' tab: ' + one, shown == one, shown)

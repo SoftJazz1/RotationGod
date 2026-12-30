@@ -7,7 +7,7 @@ local Tracker = {}
 RG.Tracker = Tracker
 
 local POINTS = 4                                    -- Enum.PowerType
-local model = { t = 0, energy = 100, maxEnergy = 100, regen = 10, cp = 0, gcd = 0, cd = {}, buff = {}, debuff = {}, talent = {}, known = {}, rank = {}, cost = {}, spell = {}, usable = {}, queued = {}, castTime = {}, enemies = 1, nearby = 1 }
+local model = { t = 0, energy = 100, maxEnergy = 100, regen = 10, cp = 0, gcd = 0, cd = {}, buff = {}, debuff = {}, talent = {}, known = {}, rank = {}, cost = {}, spell = {}, usable = {}, queued = {}, castTime = {}, stack = {}, auraRead = {}, live = {}, castLive = {}, enemies = 1, nearby = 1 }
 local memory, current = {}, nil       -- what we put on each enemy
 local plates, plateCount = setmetatable({}, { __mode = "k" }), 0
 local byID, pending, owner, points, fought = {}, nil, nil, 0, nil
@@ -63,6 +63,13 @@ local function dagger(slot)
     return kind == 2 and sub == 15
 end
 
+local function wand()
+    local item = Ask("GetInventoryItemID", "player", 18)
+    if not item or not C_Item or not C_Item.GetItemInfoInstant then return false end
+    local _, _, _, _, _, kind, sub = C_Item.GetItemInfoInstant(item)
+    return kind == 2 and sub == 19
+end
+
 local function readCost(id)
     local costs = Ask("C_Spell.GetSpellPowerCost", id)
     for _, row in ipairs(costs or {}) do
@@ -87,9 +94,14 @@ function Tracker.Learn()
         end
         model.cost[key] = model.spell[key] and readCost(model.spell[key]) or nil
         local was = had[key]
-        if was and was[1] == model.spell[key] and was[2] then model.cost[key] = math.max(model.cost[key] or 0, was[2]) end
+        if was and was[1] == model.spell[key] and was[2] then
+            -- One whose price climbs with each use: there the lowest is the full price.
+            if spell.stacking then model.cost[key] = math.min(model.cost[key] or was[2], was[2]) else model.cost[key] = math.max(model.cost[key] or 0, was[2]) end
+        end
     end
     model.mainDagger, model.offDagger = dagger(16), dagger(17)
+    model.wand = wand()
+    model.trees = Tracker.trees
     Tracker.Items()
 end
 
@@ -212,7 +224,9 @@ local function readCosts()
         -- Seen once below the full price: then this client's prices follow discounts, and can be trusted both ways.
         if cost and model.cost[key] and cost < model.cost[key] then RG.db.livePrices = true end
         -- Short discounts come and go. The full price is the highest one seen.
-        if cost and cost > (model.cost[key] or 0) then model.cost[key] = cost end
+        if RG.class.spells[key].stacking then
+            if cost and cost > 0 and cost < (model.cost[key] or math.huge) then model.cost[key] = cost end
+        elseif cost and cost > (model.cost[key] or 0) then model.cost[key] = cost end
         local low = lower[key]
         if not cost or cost == model.cost[key] or RG.class.spells[key].finisher and model.buff.bootKnife then lower[key] = nil
         elseif not low or low.cost ~= cost or low.id ~= id then lower[key] = { cost = cost, id = id, since = model.t }
@@ -221,6 +235,7 @@ local function readCosts()
             local info = Ask("C_Spell.GetSpellInfo", id)
             local ms = type(info) == "table" and Plain(info.castTime)
             if ms and ms > 0 then model.castTime[key] = ms / 1000 end
+            model.castLive[key] = ms and ms / 1000 or nil
         end
     end
     -- A Shank that missed leaves no discount. A finisher at its full price says so.
@@ -292,17 +307,60 @@ local function readBuffs()
     local ids = {}
     for key in pairs(RG.class.buffs) do ids[key] = model.spell[key] end
     for key, id in pairs(RG.class.buffIDs) do ids[key] = id end
+    local stacks = RG.class.stacks or {}
     for key, id in pairs(ids) do
-        local hidden = auraHidden(id)
+        -- Some effects have several numbers, one a rank. Any of them will do.
+        local many = type(id) == "table" and id or { id }
+        local hidden = auraHidden(many[#many])
         note("your buffs", not hidden)
+        model.auraRead[key] = not hidden
         if not hidden then
             model.buffsRead = true
-            local aura = Ask("C_UnitAuras.GetPlayerAuraBySpellID", id)
-            local ends = type(aura) == "table" and Plain(aura.expirationTime)
-            if ends then model.buff[key] = ends > 0 and ends or model.t + FAR
-            elseif model.t - last.t > 0.4 then model.buff[key] = nil end
+            local ends, times
+            for _, one in ipairs(many) do
+                local aura = Ask("C_UnitAuras.GetPlayerAuraBySpellID", one)
+                ends = type(aura) == "table" and Plain(aura.expirationTime)
+                if ends then times = Plain(aura.applications) break end
+            end
+            if ends then
+                model.buff[key] = ends > 0 and ends or model.t + FAR
+                if stacks[key] then model.stack[key] = math.max(1, times or model.stack[key] or 1) end
+            elseif model.t - last.t > 0.4 then model.buff[key], model.stack[key] = nil, nil end
         end
     end
+end
+
+-- What an effect of yours does to prices, cast times and buttons can still be seen when the effect itself is hidden.
+-- Each class knows its own (Signals, Look).
+local glowing = {}                                  -- effects the game put on the screen, by their number
+local ask = {
+    hidden = function(key) return model.auraRead[key] == false end,
+    price = function(key) return model.live[key] end,
+    cast = function(key) return model.castLive[key] end,
+    last = function(key) return last.at[key] or -100 end,
+    seen = function(what, yes) note(what, yes) end,
+    note = function(what) note(what, true) end,
+    any = function(list)
+        for _, id in ipairs(list) do
+            if auraHidden(id) then return nil end
+            if type(Ask("C_UnitAuras.GetPlayerAuraBySpellID", id)) == "table" then return true end
+        end
+        return false
+    end,
+}
+-- true: lit up. false: not, on a client that has lit up for it before. nil: can't say.
+function ask.lit(key, effect)
+    local id = model.spell[key]
+    if glowing[effect] or id and Ask("C_SpellActivationOverlay.IsSpellOverlayed", id) then
+        if type(RG.db.glows) ~= "table" then RG.db.glows = {} end
+        RG.db.glows[key] = true
+        return true
+    end
+    if type(RG.db.glows) == "table" and RG.db.glows[key] then return false end
+end
+local function readSignals()
+    if RG.class.Signals and model.t - last.t > 0.4 then RG.class.Signals(model, ask) end
+    if RG.class.Look then RG.class.Look(model, ask) end
 end
 
 local settled, landedDot
@@ -321,7 +379,12 @@ local function readDebuffs()
         local id, ends = Plain(aura.spellId), Plain(aura.expirationTime)
         -- One hidden entry means the list can't be trusted to say what is missing.
         if not id or not ends then return end
-        if byID[id] and DEBUFFS[byID[id]] then up[byID[id]] = ends end
+        local key = RG.class.debuffIDs and RG.class.debuffIDs[id] or byID[id]
+        if key and DEBUFFS[key] then
+            up[key] = ends
+            local times = RG.class.debuffIDs and Plain(aura.applications)
+            if times then up[key .. "N"] = math.max(1, times) end
+        end
     end
     -- One of its kind an enemy: somebody else's counts too.
     for key in pairs(RG.class.shared or {}) do
@@ -333,7 +396,12 @@ local function readDebuffs()
         end
     end
     for key in pairs(DEBUFFS) do
-        if up[key] or settled(key) then current.debuff[key] = up[key] end
+        if up[key] or settled(key) then
+            local times = up[key .. "N"]
+            -- A stack still on its way counts until it can have landed.
+            if settled(key) or not current.debuff[key] then current.debuff[key .. "N"] = times end
+            current.debuff[key] = up[key]
+        end
     end
     if RG.class.settle then landedDot(up) end
 end
@@ -355,7 +423,7 @@ local function sorts()
 end
 local function noBleed(now)
     local e = current
-    if not e then return false end
+    if not e or RG.class.schools then return false end
     if RG.class.mechanical and e.type == MECHANICAL or e.id and memo()[e.id] or (e.immune or 0) > now then return true end
     -- The last one of the same sort was immune: not worth trying the next. A kind of creature spans a few levels.
     -- Your own bleed that works turns them back on. A boss is always worth one try.
@@ -371,6 +439,7 @@ end
 -- Not proven on this one, and others of its sort were immune today.
 local function doubtful()
     local e = current
+    if RG.class.schools then return false end
     local seen = e and not e.id and not e.bled and e.sort and not isBoss() and sorts()[e.sort]
     if not seen then return false end
     for level = e.level - 1, e.level + 1 do if seen[level] and seen[level].immune > 0 then return true end end
@@ -416,10 +485,48 @@ local function onBleed(now)
     end
     if #Tracker.words > 12 then table.remove(Tracker.words, 1) end
 end
+-- Schools of magic: what an enemy shrugged off right after a spell of yours of that school. For a moment it may only be shielded.
+-- Once something else hurts it, it's remembered for its kind.
+local sent                                          -- your latest spell with a school
+local WINDOW = 1.7                                  -- it has to fly there first
+local function parts(school)
+    local list = {}
+    for _, one in ipairs(RG.class.schools) do if math.floor(school / one) % 2 == 1 then list[#list + 1] = one end end
+    return list
+end
+local function onSchool(what, school, now)
+    local e = current
+    e.off = e.off or {}
+    if what == "IMMUNE" and sent and sent.enemy == e and now - sent.t < WINDOW and (not school or school == 0 or school == sent.school) then
+        for _, one in ipairs(parts(sent.school)) do e.off[one] = { till = now + 15, unsure = now + 6 } end
+        Tracker.immunes = (Tracker.immunes or 0) + 1
+        sent = nil
+    elseif what == "WOUND" and school and school > 0 then
+        local hurt = {}
+        for _, one in ipairs(parts(school)) do hurt[one] = true end
+        for one, off in pairs(e.off) do
+            if hurt[one] and school == one then
+                e.off[one] = nil
+                if e.id and memo()[e.id] then memo()[e.id][one] = nil if not next(memo()[e.id]) then memo()[e.id] = nil end end
+            elseif not hurt[one] and off.unsure and now <= off.unsure then
+                off.till, off.unsure = math.huge, nil
+                if e.id then memo()[e.id] = memo()[e.id] or {} memo()[e.id][one] = true end
+            end
+        end
+    end
+end
+local function noSchool(now)
+    local no, e = {}, current
+    if not e then return no end
+    for one in pairs(e.id and memo()[e.id] or {}) do no[one] = true end
+    for one, off in pairs(e.off or {}) do if off.till > now then no[one] = true end end
+    return no
+end
 local function onHit(what, school)
     local now = GetTime()
     if not current then return end
     heard = true
+    if RG.class.schools then return onSchool(what, school, now) end
     local window = RG.class.window or 0.8           -- a shot has to fly there first
     local row = bleed and bleed.enemy == current and now - bleed.t < window and bleed.row
     if row and #row < 6 then row[#row + 1] = ("%s %s after %.2fs"):format(what, tostring(school), now - bleed.t) end
@@ -592,11 +699,18 @@ end
 
 ---------------------------------------------------------------------------------- around you
 local looked, tracked, trackAt = -1, nil, -10
+local ATTACK = 6603
 local function readPlace(now)
     local class = RG.class
     -- Asked of an ability with that reach. Not hidden, not even in dungeons.
     local touch = model.spell[class.touch[1]] or model.spell[class.touch[2]]
     model.near = touch and Ask("C_Spell.IsSpellInRange", touch, "target") == true or false
+    if class.assumeNear and not touch then
+        -- Without a strike of your own, plain Attack has the same reach. If it doesn't tell either: in a fight, those who swing a weapon are close.
+        local yes = Ask("C_Spell.IsSpellInRange", ATTACK, "target")
+        note("reach of Attack", yes ~= nil)
+        if yes == nil then model.near = model.combat and model.style == "melee" else touch, model.near = ATTACK, yes end
+    end
     model.pet = Ask("UnitExists", "pet") and not Ask("UnitIsDeadOrGhost", "pet") or false
     for key, id in pairs(model.spell) do
         local spell = class.spells[key]
@@ -647,6 +761,7 @@ function Tracker.Read()
     readCooldowns(now)
     readBuffs()
     readDebuffs()
+    readSignals()
     watchFight(now)
     settle(now)
     local want = RG.db.cooldowns
@@ -655,6 +770,7 @@ function Tracker.Read()
     model.maybeBoss = want == "boss" and likelyBoss()
     model.noBleed = noBleed(now)
     model.bleedDoubt = not model.noBleed and doubtful()
+    model.no = class.schools and noSchool(now) or nil
     model.openStealth = RG.db.stealth
     model.group = Ask("IsInGroup") or false
     local kind = Ask("UnitClassification", "target")
@@ -687,6 +803,9 @@ local function onCast(id)
     if pending then for k, v in pairs(current.debuff) do pending.debuff[k] = v end end
     if spell.cost then last.paid = now end
     last.t, last.energy, last.points, last.at[key] = now, Tracker.energyRead, Tracker.pointsRead, now
+    -- What it leaves on the enemy, for effects with a number of their own.
+    if class.marks and class.marks[key] then last.at[class.marks[key]] = now end
+    if class.schools and spell.shot and spell.school and current then sent = { t = now, enemy = current, school = spell.school } end
     Engine.Cast(class, model, key, true)
     points, owner = model.cp, current
     if bleeds()[key] and current then onBleed(now) current.tried = now end
@@ -702,7 +821,7 @@ local function onStart(cast, id)
     started = key
     local now = GetTime()
     model.casting = { key = key, ends = now + Engine.CastTime(RG.class, model, key), id = Plain(cast) }
-    model.gcd = now + (RG.class.gcd or 1)
+    model.gcd = now + (RG.class.spells[key].gcd or RG.class.gcd or 1)
 end
 local function onStop(cast)
     if model.casting and (Plain(cast) == nil or model.casting.id == nil or model.casting.id == cast) then model.casting = nil end
@@ -722,6 +841,10 @@ events:SetScript("OnEvent", function(_, event, unit, what, spell, _, school)
     elseif event == "UNIT_SPELLCAST_CHANNEL_STOP" then model.gcd = math.min(model.gcd, GetTime())
     elseif event == "UNIT_COMBAT" then
         if RG.Readable(what) then onHit(what, RG.Plain(school)) end
+    elseif event == "SPELL_ACTIVATION_OVERLAY_SHOW" then
+        if RG.Plain(unit) then glowing[unit] = true end
+    elseif event == "SPELL_ACTIVATION_OVERLAY_HIDE" then
+        if RG.Plain(unit) then glowing[unit] = nil else glowing = {} end
     elseif event == "PLAYER_TARGET_CHANGED" then
         Tracker.changed = true
         if RG.Update then RG.Update(true) end
@@ -749,6 +872,9 @@ RG.OnStart(function()
         pcall(events.RegisterEvent, events, "CURRENT_SPELL_CAST_CHANGED") -- an ability waiting for your next swing
     end
     pcall(events.RegisterUnitEvent, events, "UNIT_COMBAT", "target")
+    if RG.class.Signals then
+        for _, event in ipairs({ "SPELL_ACTIVATION_OVERLAY_SHOW", "SPELL_ACTIVATION_OVERLAY_HIDE" }) do pcall(events.RegisterEvent, events, event) end
+    end
     Tracker.changed = true
     Tracker.Learn()
 end)
