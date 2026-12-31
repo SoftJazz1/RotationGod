@@ -394,6 +394,63 @@ g.execute('RotationGodGoldPause:Click() Sim.Wait(0.1)'); was = g.eval('Strip()')
 g.execute('RotationGodGoldPause:Click() Sim.Wait(0.1)'); check('and goes on from there', g.eval('Strip()') == was, g.eval('Strip()'))
 if len(sys.argv) > 1: g = gold(); g.execute('Sim.fontsLoaded = true Sim.now = Sim.now + 1102 Game.money = 1130000 + 116635 Sim.Wait(1)'); H.shot(g, sys.argv[1] + '/gold1.png', (420, 0, 860, 40)); g.execute('RotationGodGoldPause:Click()'); H.shot(g, sys.argv[1] + '/gold2.png', (420, 0, 860, 40))
 
+# Skins in the gold strip. Each bag slot holds one kind; Game.items has how many
+SKIN = '''
+Goods = { [8170] = { "Rugged Leather", 500, 7, 6 }, [15417] = { "Devilsaur Leather", 500, 7, 6 }, [8171] = { "Rugged Hide", 500, 7, 6 }, [15420] = { "Ironfeather", 100, 7, 6 }, [14047] = { "Runecloth", 400, 7, 5 } }
+Bag = {} Houses = {}
+C_Container = { GetContainerNumSlots = function(b) return b == 0 and 16 or 0 end, GetContainerItemID = function(b, s) return b == 0 and Bag[s] or nil end }
+C_Item.GetItemInfoInstant = function(id) local g = Goods[id] return id, "", "", "", 136000, g and g[3] or 2, g and g[4] or 7 end
+C_Item.GetItemInfo = function(id) local g = Goods[id] if g then return g[1], "", 1, 1, 1, "", "", 20, "", 1, g[2], g[3], g[4] end end
+ForeverProfiteer = { Market = { Current = function(id, neutral) assert(neutral == false) return Houses[id], 5, 60 end } }
+function Have(id, n) Game.items[id] = n > 0 and n or nil Bag = {} for k in pairs(Game.items) do Bag[#Bag + 1] = k end table.sort(Bag) Sim.Fire("BAG_UPDATE_DELAYED") end
+function Loot(id, n) Sim.Fire("LOOT_READY") Sim.Fire("LOOT_CLOSED") Have(id, (Game.items[id] or 0) + n) Sim.Wait(1.1) end
+function Money(n) Game.money = Game.money + n Sim.Fire("PLAYER_MONEY") Sim.Wait(1.1) end
+function Hides() local f = RotationGodGold if not f or not f.skins.label._shown then return "" end local t = {} for _, p in ipairs(f.skins.parts) do if p._text ~= "" then t[#t + 1] = p._text end end return table.concat(t, " ") end
+function Made() return (Strip():match("^Session (.-),")) end
+Tips = {} function GameTooltip:AddDoubleLine(a, b) Tips[#Tips + 1] = a .. ": " .. b end
+'''
+def skins(more=''):
+    lua = H.boot('Combat() ' + GOLD + SKIN + 'Game.money = 1130000 RotationGodDB = { gold = true } '); lua.execute('Enter(true) Sim.Wait(0.1) ' + more + ' Sim.Wait(1.1)'); return lua
+k = skins('Loot(8170, 3)'); check('skins: vendor price when nothing knows an auction price', k.eval('Hides()') == '15s 0c' and k.eval('Made()') == '15s 0c', (k.eval('Hides()'), k.eval('Made()')))
+k = skins('Houses[8170] = 900 Loot(8170, 3)'); check('auction price when higher', k.eval('Hides()') == '27s 0c' and k.eval('Made()') == '27s 0c', k.eval('Hides()'))
+k = skins('Houses[8170] = 300 Loot(8170, 3)'); check('vendor price when that is higher', k.eval('Hides()') == '15s 0c', k.eval('Hides()'))
+k = skins('ForeverProfiteer = nil Auctionator = { API = { v1 = { GetAuctionPriceByItemID = function(who, id) assert(who == "RotationGod") return 700 end } } } Loot(8170, 2)'); check('Auctionator does too', k.eval('Hides()') == '14s 0c', k.eval('Hides()'))
+for bad in ('error("x")', 'return "a"', 'return -5', 'return Hidden(9)', 'return 0'):
+    k = skins('ForeverProfiteer.Market.Current = function() %s end Loot(8170, 2)' % bad); check('a price that is none: vendor (%s)' % bad, k.eval('Hides()') == '10s 0c', k.eval('Hides()'))
+k = skins('ForeverProfiteer = "x" Auctionator = 5 Loot(8170, 2)'); check('other things by those names: vendor', k.eval('Hides()') == '10s 0c')
+k = skins('Loot(14047, 5) Loot(15420, 5) Loot(8170, 0)'); check('cloth and feathers are no skins', k.eval('Hides()') == '' and k.eval('Made()') == '0c')
+k = skins('Have(8170, 40) Sim.Fire("PLAYER_ENTERING_WORLD", false, true) Loot(8170, 1)'); check('what you had already does not count', k.eval('Hides()') == '5s 0c', k.eval('Hides()'))
+k = skins('Have(8170, 5)'); check('nor what turns up without looting', k.eval('Hides()') == '', k.eval('Hides()'))
+k = skins('Houses[15417] = 50000 Loot(15417, 2) Loot(8170, 4) Money(1000)'); check('several kinds, and gold on top', k.eval('Hides()') == '10g 20s' and k.eval('Made()') == '10g 30s 0c', (k.eval('Hides()'), k.eval('Made()')))
+k.execute('RotationGodGold._scripts.OnEnter(RotationGodGold)'); check('hover: what they are', k.eval('table.concat(Tips, ", ")') == '2 Devilsaur Leather: 10g 0s  auction, 4 Rugged Leather: 20s 0c  vendor', k.eval('table.concat(Tips, ", ")'))
+# To a vendor: gold takes their place
+k = skins('Houses[8170] = 900 Loot(8170, 10) Sim.Fire("MERCHANT_SHOW") Have(8170, 0) Money(5000)'); check('sold to a vendor: only the gold', k.eval('Hides()') == '' and k.eval('Made()') == '50s 0c', (k.eval('Hides()'), k.eval('Made()')))
+k.execute('Have(8170, 10) Money(-5000)'); check('bought back', k.eval('Hides()') == '90s 0c' and k.eval('Made()') == '90s 0c', k.eval('Made()'))
+k.execute('Have(8170, 15) Money(-9000)'); check('bought from a vendor: not loot', k.eval('Hides()') == '90s 0c' and k.eval('Made()') == '0c', k.eval('Made()'))
+k = skins('Have(8170, 20) Sim.Fire("PLAYER_ENTERING_WORLD", false, true) Loot(8170, 5) Sim.Fire("MERCHANT_SHOW") Have(8170, 0) Money(12500)'); check('sold with older ones: never below none', k.eval('Hides()') == '' and k.eval('Made()') == '1g 25s 0c', k.eval('Made()'))
+k = skins('Loot(8170, 4) Sim.Fire("MERCHANT_SHOW") Sim.Fire("MERCHANT_CLOSED") Have(8170, 0) Money(2000)'); check('the bag catching up after the vendor window closed', k.eval('Made()') == '20s 0c' and k.eval('Hides()') == '', k.eval('Made()'))
+# To the auction house: they stay, and their gold doesn't count twice
+k = skins('Houses[8170] = 1000 Loot(8170, 20) Sim.Fire("AUCTION_HOUSE_SHOW") Have(8170, 0) Sim.Fire("AUCTION_HOUSE_CLOSED") Sim.Wait(2)'); check('up for auction: still counted', k.eval('Hides()') == '2g 0s' and k.eval('Made()') == '2g 0s 0c', k.eval('Hides()'))
+k.execute('Sim.Fire("MAIL_SHOW") Money(19000)'); check('their gold from the mail: not twice', k.eval('Made()') == '2g 0s 0c', k.eval('Made()'))
+k.execute('Money(50000)'); check('more than that is new gold', k.eval('Made()') == '6g 90s 0c', k.eval('Made()'))
+k = skins('Houses[8170] = 1000 Loot(8170, 5) Sim.Fire("AUCTION_HOUSE_SHOW") Have(8170, 0) Sim.Fire("AUCTION_HOUSE_CLOSED") Sim.Wait(2) Sim.Fire("MAIL_SHOW") Have(8170, 5) Money(700)'); check('came back unsold: the same skins, other mail counts', k.eval('Hides()') == '50s 0c' and k.eval('Made()') == '57s 0c', k.eval('Made()'))
+k = skins('Loot(8170, 5) Sim.Fire("MAIL_SHOW") Have(8170, 0) Money(3000)'); check('mailed away: kept, and mail gold counts', k.eval('Hides()') == '25s 0c' and k.eval('Made()') == '55s 0c', k.eval('Made()'))
+k = skins('Loot(8170, 5) Sim.Fire("BANKFRAME_OPENED") Have(8170, 0) Sim.Wait(1) Have(8170, 5) Sim.Fire("BANKFRAME_CLOSED")'); check('into the bank and out: once', k.eval('Hides()') == '25s 0c', k.eval('Hides()'))
+# With the session
+k = skins('Loot(8170, 5)'); k.execute('Sim.Fire("PLAYER_ENTERING_WORLD", false, true) Sim.Wait(1.1)'); check('a reload keeps them', k.eval('Hides()') == '25s 0c')
+k.execute('Sim.Fire("PLAYER_LOGOUT") Sim.now = Sim.now + 900 Enter(true) Sim.Wait(1.1)'); check('so does a logout', k.eval('Hides()') == '25s 0c')
+k.execute('RotationGodGoldPause:Click() Loot(8170, 5)'); check('paused: not counted', k.eval('Hides()') == '25s 0c'); k.execute('RotationGodGoldPause:Click() Loot(8170, 1)'); check('goes on after', k.eval('Hides()') == '30s 0c', k.eval('Hides()'))
+k.execute('RotationGodGoldReset:Click() Sim.Wait(1.1)'); check('reset empties them', k.eval('Hides()') == '' and k.eval('Made()') == '0c'); k.execute('Loot(8170, 1)'); check('and counts anew', k.eval('Hides()') == '5s 0c')
+k.execute('RG.Set("skins", false) Sim.Wait(1.1)'); check('switched off: gold only', k.eval('Hides()') == '' and k.eval('Made()') == '0c')
+k = H.boot('Combat() ' + GOLD + SKIN + 'Sim.now = 2000 Game.money = 1130000 RotationGodDB = { gold = true, session = { money = 1130000, from = 1700000100, skins = { [8170] = 2, x = 5, [8171] = "a" }, posted = 7, cashed = {} } } '); k.execute('Enter(false) Sim.Wait(1.1)'); check('a damaged file: what is sound stays', k.eval('Hides()') == '10s 0c', k.eval('Hides()'))
+for loaded in ('true', 'false'):
+    for n in (1, 40, 4000):
+        k = skins('Sim.fontsLoaded = %s Houses[15417] = 98765 Loot(15417, %d) Sim.Wait(70) Sim.fontsLoaded = true' % (loaded, n))
+        bad = k.eval('(function() local f, out, row = RotationGodGold, "", {} for _, s in ipairs({ f.groups[1], f.groups[2], f.skins }) do row[#row + 1] = s.label for _, p in ipairs(s.parts) do if p._text ~= "" then row[#row + 1] = p end end end row[#row + 1] = f.clock row[#row + 1] = RotationGodGoldReset local at = Rect(f) + 4 for _, t in ipairs(row) do local a, _, b = Rect(t) if a < at - 0.5 then out = out .. " " .. (t._text or "reset") end at = b end return out end)()'); check('with skins: nothing overlaps, %d, font loaded %s' % (n, loaded), bad == '', bad)
+if len(sys.argv) > 1:
+    k = skins('Sim.fontsLoaded = true Houses[15417] = 42000 Loot(15417, 3) Loot(8170, 24) Money(46635) Sim.now = Sim.now + 1100 Sim.Wait(1.1)'); H.shot(k, sys.argv[1] + '/skins.png', (380, 0, 900, 40))
+    k.execute('RotationGodMinimapButton:Click() Sim.Wait(0.3)'); k.execute('for _, f in ipairs(Sim.frames) do if f._shown and f._scripts.OnClick and f.label and f.label.GetText and f.label:GetText() == "Extras" then f._scripts.OnClick(f) end end Sim.Wait(0.2)'); H.shot(k, sys.argv[1] + '/skins_settings.png', (640, 0, 1280, 800))
+
 # What an ability costs right now: the line under the icons
 PRICE = """
 local plain = C_Spell.GetSpellPowerCost
@@ -480,7 +537,7 @@ for hidden in ('', HIDDEN % 'false'):
             if abs(at - (cost or -1)) > 0.6: wrong.append((key, cost, at))
         check('mark at the cost of the big icon, max %d%s' % (most, ', hidden' if hidden else ''), not wrong and len(seen) > 2, (seen, wrong[:5]))
 # How much work it is: a minute of fighting, drawn and planned ten times a second
-t = time.time(); lua = start('Subtlety', HIDDEN % 'true'); follow(lua, 60); ms = (time.time() - t) * 1000 / 60; check('light enough', ms < 40, ms)
+t = time.process_time(); lua = start('Subtlety', HIDDEN % 'true'); follow(lua, 60); ms = (time.process_time() - t) * 1000 / 60; check('light enough', ms < 40, ms)
 if len(sys.argv) > 1:
     print('work: %.1f ms for each second of fighting, test game included' % ms); print(text)
     out = sys.argv[1]

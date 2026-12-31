@@ -294,6 +294,7 @@ local function alertPage()
         switch(f, "Weapon buff", "poisons", "A small window when it's missing or about to run out. Not while resting.")
     end
     switch(f, "Gold tracker", "gold", "A thin strip with the gold you made, how much that is an hour, and for how long. Goes on after a logout, until you press reset. Drag it anywhere.", function() RG.Gold() end)
+    switch(f, "Skins in the gold tracker", "skins", "Leather, hides and scales you loot, at the auction or vendor price, whichever is higher. Auction prices need Forever Profiteer or Auctionator.", function() if RG.GoldNow then RG.GoldNow() end end)
     switch(f, "New version", "updates", "One line in chat when someone in your guild or group has a newer one. They see your version number, nothing else.")
     close(f)
 end

@@ -38,5 +38,5 @@ good = bad = 0
 for i, j in enumerate(jobs):
     out = j.communicate()[0]; m = re.search(r'(\d+) passed, (\d+) failed\s*$', out)
     if m: good += int(m[1]); bad += int(m[2])
-    if not m or int(m[2]): bad += not m; print('part %d:' % i, out[-2500:])
+    if not m or int(m[2]): bad += not m; print('part %d:' % i, '\n'.join(l for l in out.splitlines() if l.startswith('FAILED')), out[-2500:])
 print('%d passed, %d failed, in %d parts' % (good, bad, len(groups))); sys.exit(bad > 0)

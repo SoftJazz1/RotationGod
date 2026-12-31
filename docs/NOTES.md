@@ -228,3 +228,10 @@ Simulator, commit 98b4a38, Subtlety 13/7/31, level 60 enemies with 3000 armor, l
 - Health is always hidden (`UnitHealth`, `UnitHealthPercent`: SecretReturns). `UnitHealthPercent` takes a curve and `SetAlpha` takes a hidden value, both by the client's documentation, so the game itself makes the Eviscerate icon solid below 60%.
 
 Not confirmed in the game: that it draws the icon, and that nameplates can be counted in dungeon fights. The report says both.
+
+## Skins in the gold tracker (0.12.0)
+
+- What counts: item class 7, subclass 6 in the client's item table, without salts and feathers. More of it in your bags within five seconds of loot, with no shop, mailbox, auction, bank or trade window open.
+- Prices: `ForeverProfiteer.Market.Current(id, false)` (the global that addon sets, lowest price at your faction's house), else `Auctionator.API.v1.GetAuctionPriceByItemID`, else nothing. Against `sellPrice` from `GetItemInfo`, the higher one. Kept for a minute.
+- Fewer of them at a shop: taken off, the purse has the gold. Fewer at the auction house: noted as posted. Purse gains at the mailbox then count as already counted, up to what the posted ones are worth. Other mail gold in that session is swallowed too, up to the same amount.
+- Not confirmed in the game: all of it.

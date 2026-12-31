@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.12.0
+
+- **Gold tracker: skins count too.** Leather, hides and scales you loot are added at the auction house price or the vendor price, whichever is higher. They're part of the session and the gold per hour, and have their own number. Point at the strip to see each kind and where its price is from.
+- **Nothing counts twice:** when you sell them to a vendor, the gold takes their place. Skins up for auction keep counting, and their gold from the mailbox isn't added again.
+- **Settings:** Extras, **Skins in the gold tracker**.
+
+**Known limits**
+
+- Tested in a simulation so far, not in the game.
+- Auction prices need Forever Profiteer or Auctionator. Without them it's the vendor price.
+- The auction price is the lowest one listed, before the auction house's cut.
+- It counts from the moment you update. Skins already in your bags are left out.
+
 ## 0.11.0
 
 - **New for rogues: pulls of three or more.** With a Death Mark build it now suggests Rupture at three points before Death Mark, so you can bleed one enemy and move to the next. It goes on until the fight is over, and never in boss fights.

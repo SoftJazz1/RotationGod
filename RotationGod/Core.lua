@@ -1,6 +1,6 @@
 -- RotationGod only shows icons. It never casts, targets or presses anything by itself. The Pick Lock button acts when you click it.
 local NAME, RG = ...
-RG.VERSION = "0.11.0"
+RG.VERSION = "0.12.0"
 RG.classes = {}
 
 RG.DEFAULTS = {
@@ -29,6 +29,7 @@ RG.DEFAULTS = {
     flash = true,        -- the Flash Powder reminder pulses in capital cities
     locks = true,        -- the Pick Lock button for boxes in your bags
     gold = false,        -- the strip with the gold you made this session
+    skins = true,        -- with the skins you looted, at auction or vendor price
     points = true,       -- combo points around the big icon
     energy = true,       -- the energy bar under the icons
     keys = true,         -- key bindings on the icons

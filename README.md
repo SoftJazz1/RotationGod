@@ -42,7 +42,7 @@ In the game, you get one line in chat when someone in your guild or group has a 
 - **Big cooldowns on bosses only**, unless you choose otherwise. With Hemorrhage, Ghostly Strike too.
 - **Rogue:** Assassination, Combat and Subtlety, combo points, energy, poison reminders, no bleeds on creatures that are immune, and Rupture on each enemy in pulls of three or more.
 - **Pick Lock button:** shows when a rogue carries a locked box they have the skill for. One click picks it, the next one opens it. Hidden in fights and at shops.
-- **Gold tracker:** a thin strip with your session gold, gold per hour, time, reset and pause, for every class. Off until you switch it on under **Extras**.
+- **Gold tracker:** a thin strip with your session gold, gold per hour, time, reset and pause, for every class. Skins you loot count at the auction price (with Forever Profiteer or Auctionator) or the vendor price, whichever is higher. Off until you switch it on under **Extras**.
 - **Hunter:** Beast Mastery, Marksmanship and Survival, at range, weaving or in melee. Mana bar, reminders for pet and ammo, Multi-Shot and Volley when several enemies fight you.
 - **Mage:** Arcane, Fire, Frostfire and Frost. Mana gems, Blizzard and Flamestrike for several enemies, and another school when an enemy is immune to yours.
 - **Shaman:** Elemental and Enhancement. Totems against elites and bosses, and a reminder for your weapon buff. Damage only, no healing.
