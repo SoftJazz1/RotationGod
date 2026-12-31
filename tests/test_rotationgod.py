@@ -816,7 +816,16 @@ lua = crowd(setup='Game.refuse = true ', more='Game.target.health = 0.3'); check
 lua = crowd(setup='UnitHealthPercent = nil C_CurveUtil = nil ', more='Game.target.health = 0.3'); check('a client without it: no error', first(lua) == 'Rupture' and not lua.eval('Over()'))
 lua = crowd(setup='RotationGodDB = { count = false } ', cp=5); check('switched off: as before', first(lua) == 'DeathMark')
 lua = crowd(more='local e = Enemy("elite") e.type = 9 Target(e) Game.cp = 4'); check('no Rupture on what cannot bleed', first(lua) == 'DeathMark', first(lua))
-for spec in ('Combat', 'CombatDaggers', 'Assassination'):
+# Blade Flurry on ordinary enemies: two or more close, after Slice and Dice. Adrenaline Rush stays with bosses.
+for hidden in ('', HIDE):
+    tag = ' (hidden)' if hidden else ''
+    for spec in ('Combat', 'CombatDaggers'):
+        n = names(follow(crowd(1, spec=spec, setup=hidden), 40)); check(spec + ': Blade Flurry with two close' + tag, n.count('BladeFlurry') == 1 and 'SliceAndDice' in n[:n.index('BladeFlurry')] and not {'AdrenalineRush', 'ColdBlood', 'ThistleTea', 'Vanish'} & set(n), n)
+    n = names(follow(crowd(0, spec='Combat', setup=hidden), 40)); check('one enemy: none' + tag, 'BladeFlurry' not in n, n)
+    n = names(follow(crowd(0, 'worldboss', spec='Combat', setup=hidden), 60)); check('a boss: both, as before' + tag, {'BladeFlurry', 'AdrenalineRush'} <= set(n), n)
+n = names(follow(crowd(1, spec='Combat', setup='RotationGodDB = { cooldowns = "never" } '), 40)); check('cooldowns never: no Blade Flurry', 'BladeFlurry' not in n, n)
+n = names(follow(crowd(1, spec='Combat', setup='RotationGodDB = { count = false } '), 40)); check('not counting enemies: no Blade Flurry', 'BladeFlurry' not in n, n)
+for spec in ('Assassination',):
     check(spec + ': the same with three enemies', names(follow(crowd(2, spec=spec), 25)) == names(follow(crowd(0, spec=spec), 25)) and not crowd(2, spec=spec, more='Game.target.health = 0.2').eval('Over()'))
 n = names(follow(crowd(3), 60)); check('three enemies, staying on one: all of it can be pressed', {'Rupture', 'DeathMark', 'Hemorrhage', 'Shank'} <= set(n), n)
 check('the report tells', 'pull of several' in (lambda l: (follow(l, 5), l.eval('RG.Report.Text()'))[1])(crowd()))

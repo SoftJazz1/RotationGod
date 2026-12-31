@@ -96,7 +96,8 @@ local list = {
         return s.combat and s.energy <= 75 and not Ready(s, "shank") and (not marks(s) or s.noBleed or Debuff(s, "rupture") > 0)
     end },
     { "bloodFury", big = true, when = function(s) return s.combat and (not s.known.bladeFlurry or Buff(s, "bladeFlurry") > 0 or Ready(s, "bladeFlurry")) end },
-    { "bladeFlurry", big = true, when = function(s) return s.combat and (Buff(s, "sliceAndDice") > 0 or Debuff(s, "deathMark") > 0 or Buff(s, "bloodFury") > 0) end },
+    -- Ours: also away from bosses, with two or more close (s.sweep). Adrenaline Rush stays with the big cooldowns.
+    { "bladeFlurry", when = function(s) return (s.big or s.sweep) and s.combat and (Buff(s, "sliceAndDice") > 0 or Debuff(s, "deathMark") > 0 or Buff(s, "bloodFury") > 0) end },
     -- Ours: with the other cooldowns when you have no Adrenaline Rush. The simulator only times it for those who do.
     { "eluneLight", big = true, when = function(s) return s.combat and not s.known.adrenalineRush and (Buff(s, "sliceAndDice") > 0 or Debuff(s, "deathMark") > 0) end },
     { hold = true, when = function(s) return s.combat and eurekaNow(s) and s.energy < 90 end },
@@ -161,6 +162,7 @@ RG.classes.ROGUE = {
     buffIDs = { ghostly = 1329326, bootKnife = 1329285 },
     -- Weapon-and-talent choices the simulator leaves to its user.
     Prepare = function(s, choice)
+        s.sweep = RG.db.cooldowns ~= "never" and RG.db.count and s.nearby >= 2 or false
         if choice == "on" then s.useBackstab = true
         elseif choice == "off" then s.useBackstab = false
         else s.useBackstab = s.mainDagger and T(s, "puncturingWounds") > 0 and not s.known.mutilate and not s.known.hemorrhage end

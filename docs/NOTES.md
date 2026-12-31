@@ -250,3 +250,14 @@ An older test, with other gear and Eviscerate held for 4 seconds, showed no gain
 - Prices: `ForeverProfiteer.Market.Current(id, false)` (the global that addon sets, lowest price at your faction's house), else `Auctionator.API.v1.GetAuctionPriceByItemID`, else nothing. Against `sellPrice` from `GetItemInfo`, the higher one. Kept for a minute.
 - Fewer of them at a shop: taken off, the purse has the gold. Fewer at the auction house: noted as posted. Purse gains at the mailbox then count as already counted, up to what the posted ones are worth. Other mail gold in that session is swallowed too, up to the same amount.
 - Not confirmed in the game: all of it.
+
+## Blade Flurry on ordinary enemies (0.12.3)
+
+Simulator, level 60 enemies, Combat 16/35/0 with a sword and a mace, damage per second. The sheet keeps every big cooldown for bosses, but most of what Blade Flurry gives is in short pulls of two or more:
+
+| Pull | Blade Flurry and Adrenaline Rush ready | neither |
+|---|---|---|
+| 2 enemies, 15 s | 1208 | 639 |
+| 2 enemies, 30 s | 990 | 593 |
+
+It comes back every 2 minutes, Adrenaline Rush every 5, so only Blade Flurry is suggested there. Not confirmed in the game.

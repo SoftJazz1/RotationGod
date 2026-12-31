@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.12.3
+
+- **Rogue, Combat:** Blade Flurry is now suggested on ordinary enemies too, when two or more are close to you, after Slice and Dice. Adrenaline Rush and the other big cooldowns still wait for bosses.
+- It counts enemies by their nameplates, so keep those on. To turn it off: settings, **Several enemies**.
+
+**Known limits**
+
+- Tested in a simulation so far, not in the game.
+
 ## 0.12.2
 
 - **Rogue, Death Mark builds:** on enemies immune to bleeds, Eviscerate no longer goes right before Death Mark is ready. With less than 5 seconds left, your points are kept for Death Mark. In the simulator that is 3 to 6% more damage on such bosses.
