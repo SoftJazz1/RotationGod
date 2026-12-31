@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.11.0
+
+- **New for rogues: pulls of three or more.** With a Death Mark build it now suggests Rupture at three points before Death Mark, so you can bleed one enemy and move to the next. It goes on until the fight is over, and never in boss fights.
+- **Eviscerate on dying enemies:** on those pulls, below 60% health and with three points or more, Eviscerate shows over the big icon with an orange edge. Death Mark needs six seconds to pay out and is lost when the enemy dies first.
+- **Settings:** Rotation, **Several enemies**. On by default.
+
+**Known limits**
+
+- Tested in a simulation so far, not in the game.
+- Enemies are counted by their nameplates, within melee reach. With enemy nameplates off, nothing changes.
+- It doesn't tell you when to switch targets, or to which.
+
 ## 0.10.0
 
 - **New: Mage.** Arcane, Fire, Frostfire and Frost, from level 1 to 60. Mana bar, mana gems, a reminder when you carry none, Blizzard and Flamestrike for several enemies, and another school when an enemy is immune to yours.

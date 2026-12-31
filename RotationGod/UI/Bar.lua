@@ -161,6 +161,28 @@ local function placeEnergy()
     power:SetShown(energyOn())
 end
 
+-- What goes on a dying enemy, over the big icon. Addons can't read an enemy's health in dungeons, but the game can turn it into how
+-- solid a picture is: solid below the mark, gone above it. The answer is passed on and never looked at.
+local last, curve
+local function buildLast()
+    last = newIcon(1)
+    last:SetParent(icons[1])
+    last:SetFrameLevel(icons[1]:GetFrameLevel() + 2)
+    last:SetPoint("TOPLEFT", icons[1], "TOPLEFT", 0, 0)
+    last:SetPoint("BOTTOMRIGHT", icons[1], "BOTTOMRIGHT", 0, 0)
+    last.edge:SetVertexColor(0.949, 0.722, 0.353, 1)
+    last:Hide()
+    RG.last = last
+end
+local function lastCurve()
+    if curve == nil then
+        local at, ok, made = RG.class.dyingAt, pcall(function() return C_CurveUtil.CreateCurve() end)
+        curve = ok and made or false
+        if curve then for _, p in ipairs({ { 0, 1 }, { at, 1 }, { at + 0.005, 0 }, { 1, 0 } }) do curve:AddPoint(p[1], p[2]) end end
+    end
+    return curve
+end
+
 function RG.Layout()
     if not bar then return end
     local db = RG.db
@@ -183,6 +205,8 @@ function RG.Layout()
         f.wait:SetFont(FONT, math.max(9, math.floor(size * 0.27)), "OUTLINE")
         f:SetShown(i <= count)
     end
+    if not last then buildLast() end
+    last.key:SetFont(FONT, math.max(9, math.floor(db.size * 0.24)), "OUTLINE")
     placeMoon()
     placeEnergy()
     if RG.PickLock then RG.PickLock() end
@@ -426,6 +450,21 @@ local function draw(plan)
     end
 end
 
+local function drawLast(state, first)
+    if not last then return end
+    local key = first and first.key ~= "shank" and RG.class.Dying and RG.class.Dying(state)
+    if not key or first.key == key or not UnitHealthPercent or not lastCurve() then last:Hide() return end
+    local ok, solid = pcall(UnitHealthPercent, "target", true, curve)
+    ok = ok and pcall(last.SetAlpha, last, solid)
+    RG.Tracker.drawsDying = ok
+    if not ok then last:Hide() return end
+    last.icon:SetTexture(picture(key))
+    last.key:SetText(RG.db.keys and keyFor(key) or "")
+    local far = Ask("C_Spell.IsSpellInRange", state.spell[key] or 0, "target") == false
+    if far then last.icon:SetVertexColor(1, 0.45, 0.45, 1) else last.icon:SetVertexColor(1, 1, 1, 1) end
+    last:Show()
+end
+
 local lastRun = -1
 function RG.Update(now)
     if not bar or not RG.class then return end
@@ -445,6 +484,7 @@ function RG.Update(now)
         for _, step in ipairs(RG.plan) do step.poor = true end
     end
     draw(RG.plan)
+    drawLast(state, RG.plan[1])
     drawMark(RG.plan[1])
     drawMoon(state.cp or 0)
     bar:Show()

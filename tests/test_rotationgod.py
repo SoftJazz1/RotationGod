@@ -727,6 +727,43 @@ for i in range(1, 6):
     lua = H.boot('Level(60)', 'hunter'); got = lua.eval('(function() local b, have = RG.class.builds[%d], {} for p = 1, 51 do local add = RG.Talents.Next(have, b, 1) local id = next(add) if not id then return p end have[id] = (have[id] or 0) + 1 end return "all" end)()' % i); check('leveling: build %d can be reached point by point' % i, got == 'all', got)
 if len(sys.argv) > 1:
     lua = hunt('Beasts', 'Game.pet = false Game.ammo = 60 '); lua.execute('Follow(16) Sim.Wait(1.5)'); H.shot(lua, sys.argv[1] + '/hunter_bar.png', (440, 520, 880, 760))
+# Several enemies, no boss: Rupture on each at three points, Eviscerate on the dying
+def crowd(adds=2, kind='elite', setup='', spec='Subtlety', cp=3, more=''):
+    lua = start(spec, setup, kind); lua.execute('Game.adds = %d Game.combat = true Game.stealth = false Game.cp = %d Game.energy = 60 Game.cd[1329549] = { Sim.now, 9 } %s Sim.now = Sim.now + 1 Sim.Wait(0.6)' % (adds, cp, more)); return lua
+first = lambda lua: lua.eval('Shown()').split(' ')[0]
+for hidden in ('', HIDE):
+    tag = ' (hidden)' if hidden else ''
+    check('three close: Rupture at three points' + tag, first(crowd(setup=hidden)) == 'Rupture', first(crowd(setup=hidden)))
+    check('and before Death Mark at five' + tag, first(crowd(setup=hidden, cp=5)) == 'Rupture')
+    check('not below three' + tag, first(crowd(setup=hidden, cp=2)) == 'Hemorrhage')
+    check('two close: as before' + tag, first(crowd(1, setup=hidden)) == 'Hemorrhage' and first(crowd(1, setup=hidden, cp=5)) == 'DeathMark')
+    check('a boss with helpers: as before' + tag, first(crowd(3, 'boss', hidden, cp=5)) == 'DeathMark' and not crowd(3, 'boss', hidden, cp=5).eval('RG.Tracker.model.pack'))
+    lua = crowd(setup=hidden, cp=5); lua.execute('Sim.Fire("ENCOUNTER_START") Sim.Wait(0.5)'); check('a boss fight starting ends it' + tag, first(lua) == 'DeathMark', first(lua))
+    lua.execute('Target(Enemy("normal")) Game.cp = 5 Sim.Wait(0.5)'); check('also on its helpers' + tag, first(lua) == 'DeathMark', first(lua))
+    lua = crowd(setup=hidden); lua.execute('Press("Rupture") Sim.Wait(1.1) Game.cp = 4 Game.energy = 60 Sim.Wait(0.5)'); check('with Rupture up: Death Mark' + tag, first(lua) == 'DeathMark', first(lua))
+    lua.execute('Target(Enemy("elite")) Game.cp = 3 Game.energy = 60 Sim.Wait(0.5)'); check('the next enemy: Rupture again' + tag, first(lua) == 'Rupture', first(lua))
+    lua.execute('Game.adds = 0 Sim.Wait(0.5)'); check('goes on with one left' + tag, first(lua) == 'Rupture', first(lua))
+    lua.execute('Game.combat = false Sim.Wait(0.5) Game.combat = true Sim.Wait(0.5)'); check('over with the fight' + tag, first(lua) == 'Hemorrhage', first(lua))
+    # The dying: the game draws it, the addon never learns the health
+    lua = crowd(setup=hidden, more='Game.target.health = 0.9'); check('healthy: nothing over the icon' + tag, not lua.eval('Over()'))
+    lua.execute('Game.target.health = 0.55 Sim.Wait(0.2)'); check('dying: Eviscerate over the icon' + tag, lua.eval('Over()') and lua.eval('RG.last.icon._file ~= nil') and lua.eval('RG.Tracker.model.low') is False)
+    lua.execute('Game.cp = 2 Sim.Wait(1)'); check('not below three points' + tag, not lua.eval('Over()'))
+    check('not with two enemies' + tag, not crowd(1, setup=hidden, more='Game.target.health = 0.3').eval('Over()'))
+    check('not on a boss' + tag, not crowd(3, 'boss', hidden, more='Game.target.health = 0.3').eval('Over()'))
+lua = crowd(setup='Game.open = true ', cp=4, more='Game.target.health = 0.3'); check('health readable: Eviscerate itself', first(lua) == 'Eviscerate' and not lua.eval('Over()'), first(lua))
+lua = crowd(setup='Game.refuse = true ', more='Game.target.health = 0.3'); check('the game refuses: no icon, no error', not lua.eval('Over()') and 'dying refused' in lua.eval('RG.Report.Text()'), lua.eval('RG.Report.Text()')[:400])
+lua = crowd(setup='UnitHealthPercent = nil C_CurveUtil = nil ', more='Game.target.health = 0.3'); check('a client without it: no error', first(lua) == 'Rupture' and not lua.eval('Over()'))
+lua = crowd(setup='RotationGodDB = { count = false } ', cp=5); check('switched off: as before', first(lua) == 'DeathMark')
+lua = crowd(more='local e = Enemy("elite") e.type = 9 Target(e) Game.cp = 4'); check('no Rupture on what cannot bleed', first(lua) == 'DeathMark', first(lua))
+for spec in ('Combat', 'CombatDaggers', 'Assassination'):
+    check(spec + ': the same with three enemies', names(follow(crowd(2, spec=spec), 25)) == names(follow(crowd(0, spec=spec), 25)) and not crowd(2, spec=spec, more='Game.target.health = 0.2').eval('Over()'))
+n = names(follow(crowd(3), 60)); check('three enemies, staying on one: all of it can be pressed', {'Rupture', 'DeathMark', 'Hemorrhage', 'Shank'} <= set(n), n)
+check('the report tells', 'pull of several' in (lambda l: (follow(l, 5), l.eval('RG.Report.Text()'))[1])(crowd()))
+if len(sys.argv) > 1:
+    lua = crowd(more='Game.target.health = 0.3 Game.keys = { ACTIONBUTTON4 = "4" } Game.bars = { [11300] = { 4 } }'); lua.execute('Sim.fontsLoaded = true RG.ForgetKeys() Sim.Wait(0.3)'); H.shot(lua, sys.argv[1] + '/dying.png', (480, 520, 860, 680))
+    lua.execute('Game.target.health = 1 Sim.Wait(0.3)'); H.shot(lua, sys.argv[1] + '/pack.png', (480, 520, 860, 680))
+    lua.execute('RotationGodMinimapButton:Click() Sim.Wait(0.3)'); H.shot(lua, sys.argv[1] + '/pack_settings.png', (300, 0, 1280, 800))
+
 # News of a newer version
 V = 'Sent = {} Later = {} C_Timer = { After = function(s, f) Later[#Later + 1] = f end } C_ChatInfo = { RegisterAddonMessagePrefix = function() end, SendAddonMessage = function(p, t, c) Sent[#Sent + 1] = p .. t .. c end } IsInGuild = function() return true end print = function(t) Sim.prints[#Sim.prints + 1] = t end '
 def heard(more, setup=''):

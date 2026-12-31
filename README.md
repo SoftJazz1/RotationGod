@@ -40,7 +40,7 @@ In the game, you get one line in chat when someone in your guild or group has a 
 - **Click the minimap button** for settings. Drag the icons while that window is open.
 - **Only what you know.** Suggestions follow your abilities, talents and level, so it works while leveling.
 - **Big cooldowns on bosses only**, unless you choose otherwise. With Hemorrhage, Ghostly Strike too.
-- **Rogue:** Assassination, Combat and Subtlety, combo points, energy, poison reminders, no bleeds on creatures that are immune.
+- **Rogue:** Assassination, Combat and Subtlety, combo points, energy, poison reminders, no bleeds on creatures that are immune, and Rupture on each enemy in pulls of three or more.
 - **Pick Lock button:** shows when a rogue carries a locked box they have the skill for. One click picks it, the next one opens it. Hidden in fights and at shops.
 - **Gold tracker:** a thin strip with your session gold, gold per hour, time, reset and pause, for every class. Off until you switch it on under **Extras**.
 - **Hunter:** Beast Mastery, Marksmanship and Survival, at range, weaving or in melee. Mana bar, reminders for pet and ammo, Multi-Shot and Volley when several enemies fight you.

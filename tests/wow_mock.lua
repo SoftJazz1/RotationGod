@@ -144,8 +144,10 @@ function DrawList()
         if visible(f) then
             local strata, clip, p = 1, nil, f
             while p and p ~= UIParent do if p._strata then strata = math.max(strata, STRATA[p._strata] or 1) end if p._scrollParent then clip = p._scrollParent end p = p._parent end
+            local solid, q = 1, f
+            while q and q ~= UIParent do local a = q._alpha if type(a) == "table" then a = rawget(a, "v") end solid = solid * (a or 1) q = q._parent end
             for _, c in ipairs(f._children) do
-                if c._shown and (c._file or (c._text and c._text ~= "")) then
+                if solid > 0.02 and c._shown and (c._file or (c._text and c._text ~= "")) then
                     local l, b, r, t = Rect(c)
                     if l then
                         local item = { kind = c._kind, l = l, t = 800 - t, r = r, b = 800 - b, file = c._file, uv = c._uv, color = c._color, rot = c._rot or 0, text = c._text, font = c._font, size = (c._size or 0) * eff(c),

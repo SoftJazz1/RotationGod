@@ -65,6 +65,11 @@ local function noSetup(s)
     return s.known.hemorrhage and (not s.big or s.noBleed or s.bleedDoubt and Debuff(s, "garrote") == 0 and Debuff(s, "rupture") == 0)
 end
 local function marks(s) return s.known.deathMark or false end
+-- Ours: a pull of three or more, no boss (s.pack). Death Mark pays out after six seconds and is lost when the enemy dies first,
+-- so there Rupture goes first, at three points, and the dying get Eviscerate (docs/NOTES.md, "Several enemies").
+-- s.low: little health left, where the game tells. In dungeons it doesn't, and the bar lets the game draw it (Bar.lua).
+local function dying(s) return s.pack and s.low and marks(s) and s.known.eviscerate or false end
+local function spread(s) return s.pack and marks(s) and openWounds(s) end
 local function eurekaNow(s)
     return s.big and Ready(s, "eureka") and (not s.known.adrenalineRush or Buff(s, "adrenalineRush") > 0 or Wait(s, "adrenalineRush") > 120)
 end
@@ -107,8 +112,10 @@ local list = {
         return s.energy <= (s.known.eureka and 25 or 15) and (s.cp < 5 or Buff(s, "eureka") > 0)
     end },
     { "premeditation", big = true, when = function(s) return s.combat and s.cp <= 3 end },
-    { "deathMark", when = function(s) return s.cp >= 4 end },
-    { "rupture", when = function(s) return openWounds(s) and (s.cp >= 4 or not marks(s) and s.cp >= 3) and Debuff(s, "rupture") == 0 and T(s, "flawlessExecution") == 0 end },
+    { "eviscerate", when = function(s) return dying(s) and s.cp >= 3 end },
+    { "rupture", when = function(s) return spread(s) and not dying(s) and s.cp >= 3 and Debuff(s, "rupture") == 0 and T(s, "flawlessExecution") == 0 end },
+    { "deathMark", when = function(s) return s.cp >= 4 and not dying(s) end },
+    { "rupture", when = function(s) return not dying(s) and openWounds(s) and (s.cp >= 4 or not marks(s) and s.cp >= 3) and Debuff(s, "rupture") == 0 and T(s, "flawlessExecution") == 0 end },
     { "sliceAndDice", when = function(s) return useSlice(s) and Buff(s, "sliceAndDice") == 0 and (s.cp <= 3 or not marks(s)) end },
     { "coldBlood", big = true, when = function(s) return (s.cp == 5 or s.known.mutilate and s.cp >= 4) and s.known.eviscerate and s.energy >= E.Cost(RG.classes.ROGUE, s, "eviscerate") and Buff(s, "eluneLight") == 0 end },
     { "eviscerate", when = function(s)
@@ -143,6 +150,9 @@ RG.classes.ROGUE = {
         [1310728] = { "quickGetaway", 3 }, [30894] = { "heightenedSenses", 3 }, [14185] = { "preparation", 3 }, [16511] = { "hemorrhage", 3 }, [1329286] = { "bootKnife", 3 }, [1316709] = { "deathMark", 3 },
     },
     choice = "backstab",
+    -- Whose reach counts enemies, and what goes on the dying: from so many points, below so much health.
+    touch = { "sinisterStrike", "eviscerate" }, reach = {}, crowd = 3,
+    Dying = function(s) if s.pack and marks(s) and s.known.eviscerate and s.cp >= 3 then return "eviscerate" end end, dyingAt = 0.6,
     buffs = { sliceAndDice = true, coldBlood = true, bladeFlurry = true, adrenalineRush = true, eluneLight = true, bloodFury = true, eureka = true },
     debuffs = { garrote = true, rupture = true, hemorrhage = true, deathMark = true },
     bleeds = { garrote = true, rupture = true }, mechanical = true, immuneKey = "noBleed", sortsKey = "sorts",

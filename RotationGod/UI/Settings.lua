@@ -241,6 +241,7 @@ local function fightPage()
         switch(f, "Open from Stealth", "stealth", "Suggests Stealth before the fight.")
         switch(f, "Vanish for a second Garrote", "vanish", "With the big cooldowns, in a group only.")
         switch(f, "Thistle Tea", "items", "When you carry some and run dry.")
+        switch(f, "Several enemies", "count", "Three or more, no boss: Rupture each one, Eviscerate the dying. For Death Mark builds.")
     elseif RG.className == "MAGE" then
         choice(f, "School", "school", { { "Auto", "auto" }, { "Arcane", "arcane" }, { "Fire", "fire" }, { "Frost", "frost" } }, "Auto goes by your talents.")
         close(f)

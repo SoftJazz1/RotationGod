@@ -210,3 +210,21 @@ Not confirmed in the game:
 - Whether plain Attack tells its reach. A shaman without Stormstrike is taken to be close when it doesn't.
 - The order of the four totem slots (fire, earth, water, air, from the client's own constants).
 - Winter's Chill and Fire Vulnerability: with effects hidden, the stacks are counted from your casts and the talent's chance.
+
+## Several enemies, rogue (0.11.0)
+
+Simulator, commit 98b4a38, Subtlety 13/7/31, level 60 enemies with 3000 armor, light buffs, 3000 runs a row. Enemies die one after the other, each time off by up to 15%. Total damage against the old list on the kill target (Death Mark first):
+
+| Rule | 3 enemies, dead at 6/11/16 s | 8/15/22 | 12/22/32 | 14/16/18 | 4 enemies, 6/10/14/18 | 8/14/20/26 | 14/16/18/20 | mean |
+|---|---|---|---|---|---|---|---|---|
+| Rupture at 3, no Eviscerate | +5.0% | +10.2% | +6.6% | -0.7% | +3.3% | +8.0% | -0.1% | +4.6% |
+| Rupture at 3, Eviscerate below 40% | +10.9% | +23.8% | +12.0% | +1.0% | +10.9% | +18.1% | +1.8% | +11.2% |
+| **Rupture at 3, Eviscerate below 60%** | +25.8% | +24.4% | +13.2% | -1.5% | +21.9% | +20.7% | -0.9% | +14.8% |
+| Rupture at 4, Eviscerate below 60% | +25.7% | +21.3% | +8.3% | -2.4% | +22.2% | +18.3% | -2.0% | +13.1% |
+
+- Going back to the old list with two enemies left was worse (mean +8.0%), so the mode stays on until the fight ends.
+- When all enemies die at the same moment, spreading loses about 5% to one target. An earlier test had only that case, and its Ruptures on the others never went off: combo points stay with the enemy they were built on.
+- Kind to spreading: no time lost on switching. Health is taken to fall evenly while an enemy is the kill target. 70% did a little better there, but the others lose health to area damage too, so 60%.
+- Health is always hidden (`UnitHealth`, `UnitHealthPercent`: SecretReturns). `UnitHealthPercent` takes a curve and `SetAlpha` takes a hidden value, both by the client's documentation, so the game itself makes the Eviscerate icon solid below 60%.
+
+Not confirmed in the game: that it draws the icon, and that nameplates can be counted in dungeon fights. The report says both.

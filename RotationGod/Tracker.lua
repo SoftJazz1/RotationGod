@@ -768,6 +768,14 @@ function Tracker.Read()
     model.boss = isBoss()
     model.big = want == "always" or want == "boss" and model.boss
     model.maybeBoss = want == "boss" and likelyBoss()
+    -- Several enemies: from the moment enough are close until the fight is over, however few are left. Never in a boss fight.
+    if class.crowd then
+        if not model.combat or not RG.db.count or model.boss or fightingBoss() then model.pack = false
+        elseif model.nearby >= class.crowd then model.pack = true end
+        local health, whole = Ask("UnitHealth", "target"), Ask("UnitHealthMax", "target")
+        if model.pack then note("enemy health", health ~= nil and whole ~= nil) end
+        model.low = health and whole and whole > 0 and health / whole < class.dyingAt or false
+    end
     model.noBleed = noBleed(now)
     model.bleedDoubt = not model.noBleed and doubtful()
     model.no = class.schools and noSchool(now) or nil

@@ -13,7 +13,7 @@ function Report.Cast(key)
     local m = RG.Tracker.model
     local blizzard = RG.Ask("C_AssistedCombat.GetNextCastSpell", false)
     table.insert(Report.casts, ("%s cast %s, suggested %s (%s%s)%s"):format(date and date("%H:%M:%S") or "", key, first.key,
-        RG.class.points and ("%de %dcp"):format(m.energy, m.cp) or ("%d mana, %s, %d near of %d"):format(m.energy, m.near and "close" or "at range", m.nearby, m.enemies),
+        RG.class.points and ("%de %dcp%s"):format(m.energy, m.cp, m.pack and (", %d near, pull of several"):format(m.nearby) or "") or ("%d mana, %s, %d near of %d"):format(m.energy, m.near and "close" or "at range", m.nearby, m.enemies),
         first.wait > 0.05 and (", in %.1fs"):format(first.wait) or "", blizzard and (", game's own help: %s"):format(tostring(RG.Ask("C_Spell.GetSpellName", blizzard) or blizzard)) or ""))
     if #Report.casts > 60 then table.remove(Report.casts, 1) end
 end
@@ -27,7 +27,7 @@ function Report.Text()
     if not RG.class then add("No rotation for %s yet.", tostring(RG.className)) return table.concat(out, "\n") end
     local spec, points = T.Spec()
     add("%s, level %d, %s %s%s", RG.class.name, UnitLevel("player"), spec or "no spec", points, T.talentsRead and "" or " (talent list not readable)")
-    if RG.class.points then add("Settings: cooldowns %s, stealth %s, vanish %s, backstab %s", RG.db.cooldowns, tostring(RG.db.stealth), tostring(RG.db.vanish), RG.db.backstab)
+    if RG.class.points then add("Settings: cooldowns %s, stealth %s, vanish %s, backstab %s, several enemies %s, icon for the dying %s", RG.db.cooldowns, tostring(RG.db.stealth), tostring(RG.db.vanish), RG.db.backstab, tostring(RG.db.count), T.drawsDying == nil and "not needed yet" or T.drawsDying and "drawn" or "refused")
     elseif RG.className ~= "HUNTER" then
         add("Settings: cooldowns %s, plays %s (now %s), count enemies %s, totems %s, step in %s, items %s", RG.db.cooldowns, tostring(RG.db[RG.class.choice]), tostring(T.model.style), tostring(RG.db.count), tostring(RG.db.totems), tostring(RG.db.cone), tostring(RG.db.items))
     else add("Settings: cooldowns %s, fight %s (now %s), mark %s, count enemies %s. Pet %s, tracking %s", RG.db.cooldowns, RG.db.style, tostring(T.model.style), tostring(RG.db.mark), tostring(RG.db.count), T.model.pet and "out" or "none", tostring(T.model.tracked or "unknown")) end

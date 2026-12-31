@@ -25,6 +25,23 @@ for name, s in pairs(Spells) do byID[s.id] = name Costs[s.id] = s.cost end
 local COMMON = { "Stealth", "Garrote", "Vanish", "Shank", "Rupture", "SliceAndDice", "Eviscerate", "SinisterStrike", "Backstab" }
 function Learn(...) for _, n in ipairs({ ... }) do Game.known[Spells[n].id] = n end end
 Learn(unpack(COMMON))
+-- Nameplates: your target and Game.adds others.
+Game.adds = 0
+local exists = UnitExists
+UnitExists = function(u) local n = u:match("^nameplate(%d+)") if n then return Game.target ~= nil and tonumber(n) <= 1 + Game.adds end return exists(u) end
+-- An enemy's health is always hidden, also as a share. A curve turns it into something else, just as hidden.
+local function share() return Game.target and Game.target.health or 1 end
+local function sealed(v) local h = Hidden(0) rawset(h, "v", v) return Game.open and v or h end
+function UnitHealth() return sealed(share() * 5000) end
+function UnitHealthMax() return sealed(5000) end
+C_CurveUtil = { CreateCurve = function() local c = { points = {} } function c:AddPoint(x, y) self.points[#self.points + 1] = { x, y } end return c end }
+function UnitHealthPercent(_, _, curve)
+    if Game.refuse then error("not for addons") end
+    local x, p = share(), curve.points
+    for i = 2, #p do if x <= p[i][1] then local a, b = p[i - 1], p[i] return sealed(a[2] + (b[2] - a[2]) * (x - a[1]) / (b[1] - a[1])) end end
+end
+-- What a player sees: the ability over the big icon, or nil.
+function Over() local f = RG.last if f and f:IsShown() and RG.bar:IsShown() then local a = f._alpha return (type(a) == "table" and rawget(a, "v") or a) > 0.5 end return false end
 -- Talent builds as the simulator writes them: a digit a talent, tree by tree, in its own order.
 local ORDER = {
     { 13741, 14144, 14138, 14156, 14168, 14165, 14983, 1329256, 14128, 16513, 14177, 14113, 14179, 1329328, 14174, 14186, 399956 },
