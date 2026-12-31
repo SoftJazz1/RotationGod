@@ -16,7 +16,7 @@ local function me() return RG.Ask("UnitGUID", "player") end
 local function begin()
     local money = purse()
     RG.db.session = money and { money = money, from = time(), who = me() } or nil
-    if groups then for _, g in ipairs(groups) do g.wide = 0 end strip.skins.wide, clock.wide = 0, 0 end
+    if groups then for _, g in ipairs(groups) do g.wide = 0 end clock.wide = 0 end
 end
 
 -- While paused neither the time nor the gold counts. Both go on from where they were.
@@ -84,21 +84,18 @@ local function draw()
     local made = money - s.money + hides - cashed
     -- In the first minute the hourly number would only jump around.
     local shown = { split(made), seconds >= 60 and split(made / seconds * 3600, true) or { "-", "", "" } }
-    local x, list = 14, { groups[1], groups[2] }
-    if hides > 0 then list[3], shown[3] = strip.skins, split(hides, true) end
-    for _, t in ipairs({ strip.skins.label, strip.skins.line, unpack(strip.skins.parts) }) do t:SetShown(hides > 0) end
-    for i, g in ipairs(list) do
+    local x = 14
+    for i, g in ipairs(groups) do
         g.label:ClearAllPoints()
         g.label:SetPoint("LEFT", strip, "LEFT", x, 0)
         x = x + math.ceil(width(g.label)) + 8
         local from = x
-        local red = made < 0 and i < 3
-        local minus = red and shown[i][1] ~= "-"
+        local minus = made < 0 and shown[i][1] ~= "-"
         for n, t in ipairs(g.parts) do
             local say = shown[i][n]
             if minus and say ~= "" then say, minus = "-" .. say, false end
             t:SetText(say)
-            local c = red and BAD or say == "-" and MUTED or COINS[n][2]
+            local c = made < 0 and BAD or say == "-" and MUTED or COINS[n][2]
             t:SetTextColor(c[1], c[2], c[3], 1)
             t:ClearAllPoints()
             t:SetPoint("LEFT", strip, "LEFT", x, 0)
@@ -137,7 +134,7 @@ local function build()
     mark:SetPoint("TOPLEFT", strip, "TOPLEFT", 1, -1)
     mark:SetPoint("BOTTOMRIGHT", strip, "BOTTOMLEFT", 4, 1)
     groups = {}
-    for i, name in ipairs({ "Session", "Per hour", "Skins" }) do
+    for i, name in ipairs({ "Session", "Per hour" }) do
         local g = { label = text(PLAIN, 11, MUTED), parts = {}, wide = 0, line = strip:CreateTexture(nil, "ARTWORK") }
         g.label:SetText(name)
         for n = 1, 3 do g.parts[n] = text(BOLD, 12, TEXT) end
@@ -146,7 +143,6 @@ local function build()
         g.line:SetVertexColor(0.188, 0.212, 0.255, 1)
         groups[i] = g
     end
-    strip.skins = table.remove(groups)
     strip.groups = groups
     clock = text(BOLD, 12, TEXT)
     clock.wide = 0
@@ -210,11 +206,14 @@ local function build()
         local list = RG.Skins.List(RG.db.session)
         if #list == 0 then return end
         GameTooltip:SetOwner(self, "ANCHOR_BOTTOM")
-        GameTooltip:SetText("Skins this session")
+        local function coins(copper)
+            local say = {}
+            for _, part in ipairs(split(copper, true)) do if part ~= "" then say[#say + 1] = part end end
+            return table.concat(say, " ")
+        end
+        GameTooltip:SetText("Skins: " .. coins((RG.Skins.Worth(RG.db.session))))
         for _, one in ipairs(list) do
-            local coins = {}
-            for _, part in ipairs(split(one.copper, true)) do if part ~= "" then coins[#coins + 1] = part end end
-            GameTooltip:AddDoubleLine(one.count .. " " .. one.name, table.concat(coins, " ") .. (one.auction and "  auction" or "  vendor"), 0.945, 0.953, 0.969, 0.643, 0.675, 0.729)
+            GameTooltip:AddDoubleLine(one.count .. " " .. one.name, coins(one.copper) .. (one.auction and "  auction" or "  vendor"), 0.945, 0.953, 0.969, 0.643, 0.675, 0.729)
         end
         GameTooltip:Show()
     end)

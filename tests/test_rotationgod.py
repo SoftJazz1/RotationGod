@@ -405,7 +405,7 @@ ForeverProfiteer = { Market = { Current = function(id, neutral) assert(neutral =
 function Have(id, n) Game.items[id] = n > 0 and n or nil Bag = {} for k in pairs(Game.items) do Bag[#Bag + 1] = k end table.sort(Bag) Sim.Fire("BAG_UPDATE_DELAYED") end
 function Loot(id, n) Sim.Fire("LOOT_READY") Sim.Fire("LOOT_CLOSED") Have(id, (Game.items[id] or 0) + n) Sim.Wait(1.1) end
 function Money(n) Game.money = Game.money + n Sim.Fire("PLAYER_MONEY") Sim.Wait(1.1) end
-function Hides() local f = RotationGodGold if not f or not f.skins.label._shown then return "" end local t = {} for _, p in ipairs(f.skins.parts) do if p._text ~= "" then t[#t + 1] = p._text end end return table.concat(t, " ") end
+function Hides() local f, said = RotationGodGold, "" if not f then return "" end assert(#f.groups == 2 and not f.skins) local old = GameTooltip.SetText GameTooltip.SetText = function(_, t) said = t end Tips = {} f._scripts.OnEnter(f) GameTooltip.SetText = old return (said:gsub("^Skins: ", "")) end
 function Made() return (Strip():match("^Session (.-),")) end
 Tips = {} function GameTooltip:AddDoubleLine(a, b) Tips[#Tips + 1] = a .. ": " .. b end
 '''
@@ -422,7 +422,7 @@ k = skins('Loot(14047, 5) Loot(15420, 5) Loot(8170, 0)'); check('cloth and feath
 k = skins('Have(8170, 40) Sim.Fire("PLAYER_ENTERING_WORLD", false, true) Loot(8170, 1)'); check('what you had already does not count', k.eval('Hides()') == '5s 0c', k.eval('Hides()'))
 k = skins('Have(8170, 5)'); check('nor what turns up without looting', k.eval('Hides()') == '', k.eval('Hides()'))
 k = skins('Houses[15417] = 50000 Loot(15417, 2) Loot(8170, 4) Money(1000)'); check('several kinds, and gold on top', k.eval('Hides()') == '10g 20s' and k.eval('Made()') == '10g 30s 0c', (k.eval('Hides()'), k.eval('Made()')))
-k.execute('RotationGodGold._scripts.OnEnter(RotationGodGold)'); check('hover: what they are', k.eval('table.concat(Tips, ", ")') == '2 Devilsaur Leather: 10g 0s  auction, 4 Rugged Leather: 20s 0c  vendor', k.eval('table.concat(Tips, ", ")'))
+k.execute('Tips = {} RotationGodGold._scripts.OnEnter(RotationGodGold)'); check('hover: what they are', k.eval('table.concat(Tips, ", ")') == '2 Devilsaur Leather: 10g 0s  auction, 4 Rugged Leather: 20s 0c  vendor', k.eval('table.concat(Tips, ", ")'))
 # To a vendor: gold takes their place
 k = skins('Houses[8170] = 900 Loot(8170, 10) Sim.Fire("MERCHANT_SHOW") Have(8170, 0) Money(5000)'); check('sold to a vendor: only the gold', k.eval('Hides()') == '' and k.eval('Made()') == '50s 0c', (k.eval('Hides()'), k.eval('Made()')))
 k.execute('Have(8170, 10) Money(-5000)'); check('bought back', k.eval('Hides()') == '90s 0c' and k.eval('Made()') == '90s 0c', k.eval('Made()'))
@@ -446,7 +446,7 @@ k = H.boot('Combat() ' + GOLD + SKIN + 'Sim.now = 2000 Game.money = 1130000 Rota
 for loaded in ('true', 'false'):
     for n in (1, 40, 4000):
         k = skins('Sim.fontsLoaded = %s Houses[15417] = 98765 Loot(15417, %d) Sim.Wait(70) Sim.fontsLoaded = true' % (loaded, n))
-        bad = k.eval('(function() local f, out, row = RotationGodGold, "", {} for _, s in ipairs({ f.groups[1], f.groups[2], f.skins }) do row[#row + 1] = s.label for _, p in ipairs(s.parts) do if p._text ~= "" then row[#row + 1] = p end end end row[#row + 1] = f.clock row[#row + 1] = RotationGodGoldReset local at = Rect(f) + 4 for _, t in ipairs(row) do local a, _, b = Rect(t) if a < at - 0.5 then out = out .. " " .. (t._text or "reset") end at = b end return out end)()'); check('with skins: nothing overlaps, %d, font loaded %s' % (n, loaded), bad == '', bad)
+        bad = k.eval('(function() local f, out, row = RotationGodGold, "", {} for _, s in ipairs(f.groups) do row[#row + 1] = s.label for _, p in ipairs(s.parts) do if p._text ~= "" then row[#row + 1] = p end end end row[#row + 1] = f.clock row[#row + 1] = RotationGodGoldReset local at = Rect(f) + 4 for _, t in ipairs(row) do local a, _, b = Rect(t) if a < at - 0.5 then out = out .. " " .. (t._text or "reset") end at = b end return out end)()'); check('with skins: nothing overlaps, %d, font loaded %s' % (n, loaded), bad == '', bad)
 if len(sys.argv) > 1:
     k = skins('Sim.fontsLoaded = true Houses[15417] = 42000 Loot(15417, 3) Loot(8170, 24) Money(46635) Sim.now = Sim.now + 1100 Sim.Wait(1.1)'); H.shot(k, sys.argv[1] + '/skins.png', (380, 0, 900, 40))
     k.execute('RotationGodMinimapButton:Click() Sim.Wait(0.3)'); k.execute('for _, f in ipairs(Sim.frames) do if f._shown and f._scripts.OnClick and f.label and f.label.GetText and f.label:GetText() == "Extras" then f._scripts.OnClick(f) end end Sim.Wait(0.2)'); H.shot(k, sys.argv[1] + '/skins_settings.png', (640, 0, 1280, 800))

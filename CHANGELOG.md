@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.12.1
+
+- **Gold tracker:** the skins no longer have their own number on the strip. They still count in the session and the gold per hour. Point at the strip for their total and each kind.
+
+**Known limits**
+
+- Tested in a simulation so far, not in the game.
+- Auction prices need Forever Profiteer or Auctionator. Without them it's the vendor price.
+
 ## 0.12.0
 
 - **Gold tracker: skins count too.** Leather, hides and scales you loot are added at the auction house price or the vendor price, whichever is higher. They're part of the session and the gold per hour, and have their own number. Point at the strip to see each kind and where its price is from.
