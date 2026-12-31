@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.12.2
+
+- **Rogue, Death Mark builds:** on enemies immune to bleeds, Eviscerate no longer goes right before Death Mark is ready. With less than 5 seconds left, your points are kept for Death Mark. In the simulator that is 3 to 6% more damage on such bosses.
+
+**Known limits**
+
+- Tested in a simulation so far, not in the game.
+
 ## 0.12.1
 
 - **Gold tracker:** the skins no longer have their own number on the strip. They still count in the session and the gold per hour. Point at the strip for their total and each kind.

@@ -73,7 +73,11 @@ for spec in SPECS:
 lua.execute('Two = Enemy("normal") Two.guid = "Creature-0-1-2-3-777-0B" Two.immune = true Game.bleeds = 0 Target(Two) Game.combat = false Game.stealth = false Sim.Wait(6)')
 follow(lua, 20); check('the next one of its kind: none at all', lua.eval('Game.bleeds') == 0)
 lua.execute('Three = Enemy("normal") Three.guid = "Creature-0-1-2-3-778-0C" Target(Three) Game.combat = false Sim.Wait(12)'); check('others still get Garrote', 'Garrote' in names(follow(lua, 15)))
-n = names(follow(immune('Subtlety', more='One.type = 9'), 40)); check('Subtlety without bleeds: Eviscerate with the spare points, no Ghostly Strike', {'Eviscerate', 'DeathMark', 'Hemorrhage'} <= set(n) and 'GhostlyStrike' not in n, n)
+n = names(follow(immune('Subtlety', more='One.type = 9'), 40)); check('Subtlety without bleeds: Death Mark gets the points, no Ghostly Strike', n.count('DeathMark') >= 3 and 'Hemorrhage' in n and not {'GhostlyStrike', 'Eviscerate'} & set(n), n)
+# Five points on an enemy immune to bleeds: kept when Death Mark is close
+for left, want in ((1, 'DeathMark'), (3, 'DeathMark'), (4.5, 'Hemorrhage'), (7, 'Eviscerate')):
+    lua = immune('Subtlety', more='One.type = 9'); lua.execute('Game.combat = true Game.stealth = false Game.cp = 5 Game.energy = 40 Game.cd[1329549] = { Sim.now, 9 } Game.cd[1325758] = { Sim.now - 10 + %s, 10 } Sim.Wait(0.1)' % left)
+    check('immune, Death Mark in %s s: %s' % (left, want), lua.eval('RG.Tracker.model.noBleed and RG.Tracker.model.cp == 5') and lua.eval('RG.plan[1].key') == want[0].lower() + want[1:], lua.eval('RG.plan[1].key'))
 lua = immune('Subtlety', 'RotationGodDB = { noBleed = { [777] = true } } '); check('known from an earlier day', not {'Garrote', 'Rupture'} & set(names(follow(lua, 15))))
 def shield(lua): lua.execute('Press("Stealth") Sim.Wait(0.2) Sim.Fire("UNIT_SPELLCAST_SUCCEEDED", "player", "cast", 11290) Sim.Fire("UNIT_COMBAT", "target", "IMMUNE", "", 0, 1) Sim.Wait(0.2)')
 lua = immune('Subtlety'); shield(lua); check('immune: at once', lua.eval('RG.Tracker.model.noBleed') is True)

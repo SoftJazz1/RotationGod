@@ -229,6 +229,21 @@ Simulator, commit 98b4a38, Subtlety 13/7/31, level 60 enemies with 3000 armor, l
 
 Not confirmed in the game: that it draws the icon, and that nameplates can be counted in dungeon fights. The report says both.
 
+## Eviscerate on bleed-immune bosses (0.12.2)
+
+From a 0.12.1 report (level 62 dungeon boss, immune to bleeds): at five points Eviscerate was suggested just as Death Mark came off cooldown, and the player pressed Death Mark. Simulator, commit 98b4a38, Death Mark build, no bleeds, 10000 runs, dps at 60 / 180 s:
+
+| Eviscerate at five points | level 62, light buffs | raid boss, full buffs |
+|---|---|---|
+| always (0.12.1) | 449 / 421 | 848 / 757 |
+| Death Mark 3 s away or more | 457 / 433 | 863 / 779 |
+| 4 s | 463 / 445 | 871 / 798 |
+| **5 s** | 462 / 445 | 871 / 800 |
+| 6 s | 450 / 442 | 851 / 793 |
+| never | 417 / 414 | 784 / 755 |
+
+An older test, with other gear and Eviscerate held for 4 seconds, showed no gain (0.2.2 above).
+
 ## Skins in the gold tracker (0.12.0)
 
 - What counts: item class 7, subclass 6 in the client's item table, without salts and feathers. More of it in your bags within five seconds of loot, with no shop, mailbox, auction, bank or trade window open.

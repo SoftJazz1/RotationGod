@@ -121,8 +121,9 @@ local list = {
     { "eviscerate", when = function(s)
         if not (s.cp >= 5 or s.cp >= 4 and s.useBackstab or s.cp >= 3 and s.known.mutilate or Buff(s, "coldBlood") > 0) then return false end
         if T(s, "flawlessExecution") > 0 then return true end
-        -- Ours: without Rupture there are points to spare between Death Marks (docs/NOTES.md).
-        if marks(s) then return s.noBleed and s.cp >= 5 end
+        -- Ours: without Rupture there are points to spare between Death Marks (docs/NOTES.md),
+        -- but not when the next one is close: then they are kept for it.
+        if marks(s) then return s.noBleed and s.cp >= 5 and Wait(s, "deathMark") >= 5 end
         -- Ours: Serrated Blades only waits for Rupture when this list would use Rupture.
         return T(s, "serratedBlades") == 0 or not (s.known.rupture and openWounds(s)) or Debuff(s, "rupture") >= 3
     end },
