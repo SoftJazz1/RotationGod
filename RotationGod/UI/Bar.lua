@@ -334,6 +334,11 @@ local function newRow(i)
     return f
 end
 
+-- Paladin: every rank, the greater ones too, whoever they come from.
+local BLESSINGS = { 19740, 19834, 19835, 19836, 19837, 19838, 25291, 19742, 19850, 19852, 19853, 19854, 25290, 20217, 1213408, 25782, 25916, 25894, 25918, 25898 }
+local AURAS = { 465, 10290, 643, 10291, 1032, 10292, 10293, 7294, 10298, 10299, 10300, 10301, 19746, 19876, 19895, 19896, 19888, 19897, 19898, 19891, 19899, 19900 }
+local FURY = { 25780 }
+
 function updateNote(now, force)
     if not force and now - lastLook < 0.5 then return end
     lastLook = now
@@ -394,6 +399,20 @@ function updateNote(now, force)
         local left = (Ask("C_SpellBook.IsSpellKnown", 8017) or Ask("IsPlayerSpell", 8017) or (Ask("UnitLevel", "player") or 0) >= 10) and poisonLeft(HANDS[1], now)
         if left and left <= 0 then put("Weapon", "No buff", red[1], red[2], red[3], itemIcon(HANDS[1].item))
         elseif left and left < LOW then put("Weapon", left < 60 and "Under 1 min" or ("%d min left"):format(math.ceil(left / 60)), amber[1], amber[2], amber[3], itemIcon(HANDS[1].item)) end
+        if used == 0 and moving then put("Reminders", "All good", 0.259, 0.788, 0.576) end
+    elseif look and RG.class.reminders == "paladin" then
+        -- Out of fights only: in them the game hides your effects.
+        local has, m = RG.Tracker.Has, RG.Tracker.model
+        if not m.combat and not (Ask("IsMounted") or Ask("UnitOnTaxi", "player")) then
+            local function knows(id) return Ask("C_SpellBook.IsSpellKnown", id) or Ask("IsPlayerSpell", id) end
+            if knows(19740) and has(BLESSINGS) == false then put("Blessing", "None", amber[1], amber[2], amber[3], Ask("C_Spell.GetSpellTexture", 19740)) end
+            if knows(465) and has(AURAS) == false then put("Aura", "None", amber[1], amber[2], amber[3], Ask("C_Spell.GetSpellTexture", 465)) end
+            if m.known.righteousFury and m.group then
+                local on = has(FURY)
+                if on == false and m.style == "prot" then put("Righteous Fury", "Off", red[1], red[2], red[3], Ask("C_Spell.GetSpellTexture", 25780))
+                elseif on and m.style == "ret" then put("Righteous Fury", "Still on", amber[1], amber[2], amber[3], Ask("C_Spell.GetSpellTexture", 25780)) end
+            end
+        end
         if used == 0 and moving then put("Reminders", "All good", 0.259, 0.788, 0.576) end
     elseif (look or city) and (Ask("UnitLevel", "player") or 0) >= 20 then
         -- Poisons wait until you leave. Flash Powder is the other way round: it matters most where you can buy it.

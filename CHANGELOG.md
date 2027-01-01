@@ -1,5 +1,22 @@
 # Changelog
 
+## 0.13.0
+
+- **New class: Paladin.** Retribution and Protection, from level 1 to 60. It follows your talents and your shield, or pick Ret or Prot yourself under **Fight**.
+- **Retribution:** Judgement, Hammer of Wrath, Holy Strike and Consecration around Seal of Command. With Unsealed Wrath it swaps between Seal of Command and Seal of Righteousness at the right swing. Holy Shock builds work too.
+- **Protection:** Seal of Fury, Holy Shield, Holy Strike, Swift Judgement, and Consecration first when several enemies are close.
+- Seal of the Crusader is judged first on bosses, and when a tank pulls an elite. Switch it off when another paladin does it.
+- Exorcism and Holy Wrath on undead and demons only.
+- A small window when your blessing, aura or Righteous Fury is missing, outside fights.
+- Talent builds for Unsealed Wrath, Holy Shock, Shieldsworn and a healer.
+
+**Known limits**
+
+- Tested in a simulation so far, not in the game.
+- No heals, Lay on Hands or defensive cooldowns: the game hides health from addons. Those are your call.
+- Judging Seal of Fury taunts. If somebody else is tanking, set **Fight** to Ret.
+- The level 60 lists were compared in a simulator. It has no lower levels, so leveling follows the same rules with more mana saved for heals.
+
 ## 0.12.4
 
 - **Rogue, Death Mark builds, on bosses:** three small timing changes, together about 1.5% more damage in a 3-minute fight in the simulator, more in shorter ones.

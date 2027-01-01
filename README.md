@@ -10,7 +10,7 @@
 
 </div>
 
-For World of Warcraft: Forever. **Rogue**, **Hunter**, **Mage** and **Shaman**, from level 1 to 60. The big icon is what to press now, the smaller ones come after it. RotationGod only shows icons. It never casts, targets or presses anything by itself.
+For World of Warcraft: Forever. **Rogue**, **Hunter**, **Mage**, **Shaman** and **Paladin**, from level 1 to 60. The big icon is what to press now, the smaller ones come after it. RotationGod only shows icons. It never casts, targets or presses anything by itself.
 
 ![Icons for a hunter](docs/images/hunter.png)
 
@@ -46,14 +46,15 @@ In the game, you get one line in chat when someone in your guild or group has a 
 - **Hunter:** Beast Mastery, Marksmanship and Survival, at range, weaving or in melee. Mana bar, reminders for pet and ammo, Multi-Shot and Volley when several enemies fight you.
 - **Mage:** Arcane, Fire, Frostfire and Frost. Mana gems, Blizzard and Flamestrike for several enemies, and another school when an enemy is immune to yours.
 - **Shaman:** Elemental and Enhancement. Totems against elites and bosses, and a reminder for your weapon buff. Damage only, no healing.
+- **Paladin:** Retribution and Protection. Swaps seals for Unsealed Wrath, Consecration for several enemies, Exorcism and Holy Wrath on undead and demons, and a reminder for your blessing, aura and Righteous Fury. No healing.
 - **A red icon** means you're out of its reach. For a weaving hunter: walk in, or walk back out.
 - **Talents:** pick a build and see where your next points go. It never spends a point.
 
 ## Good to know
 
-- The rogue rotations are used in the game. **Hunter, mage and shaman are so far only tested in a simulation.** Reports are welcome: settings, **Copy report**.
+- The rogue rotations are used in the game. **Hunter, mage, shaman and paladin are so far only tested in a simulation.** Reports are welcome: settings, **Copy report**.
 - In dungeon fights the game hides mana, cooldowns and effects from addons. RotationGod then works them out from what you cast.
-- It can't see how much health an enemy or your pet has, so it won't suggest Mend Pet or finishing shots.
+- It can't see how much health an enemy or your pet has, so it won't suggest Mend Pet, heals or defensive cooldowns. Hammer of Wrath shows when the game says it can be used.
 - It doesn't suggest crowd control, Concussive Shot, Feign Death, Disengage or Intimidation. Those are your call. The same goes for Polymorph, Counterspell, Frost Nova and interrupting with Earth Shock.
 
 More in [docs/NOTES.md](docs/NOTES.md) and the [changelog](CHANGELOG.md).

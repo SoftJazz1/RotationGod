@@ -70,6 +70,13 @@ local function wand()
     return kind == 2 and sub == 19
 end
 
+local function shield()
+    local item = Ask("GetInventoryItemID", "player", 17)
+    if not item or not C_Item or not C_Item.GetItemInfoInstant then return false end
+    local _, _, _, _, _, kind, sub = C_Item.GetItemInfoInstant(item)
+    return kind == 4 and sub == 6
+end
+
 local function readCost(id)
     local costs = Ask("C_Spell.GetSpellPowerCost", id)
     for _, row in ipairs(costs or {}) do
@@ -100,7 +107,7 @@ function Tracker.Learn()
         end
     end
     model.mainDagger, model.offDagger = dagger(16), dagger(17)
-    model.wand = wand()
+    model.wand, model.shield = wand(), shield()
     model.trees = Tracker.trees
     Tracker.Items()
 end
@@ -348,6 +355,7 @@ local ask = {
         return false
     end,
 }
+Tracker.Has = ask.any                              -- one of these effects on you. nil: the game won't say
 -- true: lit up. false: not, on a client that has lit up for it before. nil: can't say.
 function ask.lit(key, effect)
     local id = model.spell[key]
@@ -360,6 +368,7 @@ function ask.lit(key, effect)
 end
 local function readSignals()
     if RG.class.Signals and model.t - last.t > 0.4 then RG.class.Signals(model, ask) end
+    model.type = current and current.type or nil
     if RG.class.Look then RG.class.Look(model, ask) end
 end
 
@@ -392,7 +401,7 @@ local function readDebuffs()
             local aura = Ask("C_UnitAuras.GetAuraDataByIndex", "target", i, "HARMFUL")
             if type(aura) ~= "table" then break end
             local id = Plain(aura.spellId)
-            if id and byID[id] == key then up[key] = Plain(aura.expirationTime) or model.t + 5 break end
+            if id and (RG.class.debuffIDs and RG.class.debuffIDs[id] or byID[id]) == key then up[key] = Plain(aura.expirationTime) or model.t + 5 break end
         end
     end
     for key in pairs(DEBUFFS) do
@@ -709,7 +718,7 @@ local function readPlace(now)
         -- Without a strike of your own, plain Attack has the same reach. If it doesn't tell either: in a fight, those who swing a weapon are close.
         local yes = Ask("C_Spell.IsSpellInRange", ATTACK, "target")
         note("reach of Attack", yes ~= nil)
-        if yes == nil then model.near = model.combat and model.style == "melee" else touch, model.near = ATTACK, yes end
+        if yes == nil then model.near = model.combat and (class.brawler or model.style == "melee") else touch, model.near = ATTACK, yes end
     end
     model.pet = Ask("UnitExists", "pet") and not Ask("UnitIsDeadOrGhost", "pet") or false
     for key, id in pairs(model.spell) do
@@ -849,6 +858,17 @@ events:SetScript("OnEvent", function(_, event, unit, what, spell, _, school)
     elseif event == "UNIT_SPELLCAST_CHANNEL_STOP" then model.gcd = math.min(model.gcd, GetTime())
     elseif event == "UNIT_COMBAT" then
         if RG.Readable(what) then onHit(what, RG.Plain(school)) end
+    elseif event == "PLAYER_SWING" then
+        -- How long until the next one, and which hand: 0 is the main hand.
+        local length, hand = RG.Plain(unit), RG.Plain(what)
+        note("your swings", length ~= nil and hand ~= nil)
+        if length and hand == 0 then
+            local now = GetTime()
+            if now > model.t then Engine.Pass(model, now - model.t) model.t = now end
+            model.swingSeen, model.swingGuess, model.swing, model.swingTime = true, nil, now + length, length
+            if current then model.debuff = current.debuff end
+            RG.class.Swung(model)
+        end
     elseif event == "SPELL_ACTIVATION_OVERLAY_SHOW" then
         if RG.Plain(unit) then glowing[unit] = true end
     elseif event == "SPELL_ACTIVATION_OVERLAY_HIDE" then
@@ -880,6 +900,7 @@ RG.OnStart(function()
         pcall(events.RegisterEvent, events, "CURRENT_SPELL_CAST_CHANGED") -- an ability waiting for your next swing
     end
     pcall(events.RegisterUnitEvent, events, "UNIT_COMBAT", "target")
+    if RG.class.Swung then pcall(events.RegisterEvent, events, "PLAYER_SWING") end
     if RG.class.Signals then
         for _, event in ipairs({ "SPELL_ACTIVATION_OVERLAY_SHOW", "SPELL_ACTIVATION_OVERLAY_HIDE" }) do pcall(events.RegisterEvent, events, event) end
     end

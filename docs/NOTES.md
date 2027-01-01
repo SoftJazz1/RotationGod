@@ -277,3 +277,51 @@ Simulator, commit 98b4a38, Subtlety 13/7/31 (Hemorrhage, Death Mark, no Slice an
 - The old tea rule left it unused in half of the 60 s fights and a quarter of the 120 s ones. Its cooldown is 5 minutes.
 - Worse or no better: Death Mark at five points, with both bleeds up or with energy saved; Rupture first in the opener; refreshing bleeds early; Slice and Dice; Eviscerate with spare points; other limits for saving energy; no Vanish.
 - Only for that case. Not simulated, so unchanged: ordinary enemies, enemies immune to bleeds, builds with Improved Slice and Dice.
+
+## Paladin (0.13.0)
+
+Sources: WoWSims Forever 98b4a38, `ui/specs/paladin/retribution/apls` (default, holy_shock), `ui/specs/paladin/protection/apls/default`, `sim/paladin`. Talent trees from `ui/sim/talents/trees`. Tested in the simulator and in the stand-in game, not yet in the real one.
+
+Damage per second in that simulator, pre-raid gear, 2000 fights each. "Alone" is a level 60 enemy with Greater Blessing of Might only. "Raid" is a boss with all raid buffs, but no other paladin's Judgement of the Crusader.
+
+| Retribution, Unsealed Wrath | alone, 12 / 20 / 40 / 90 / 180 s | raid |
+|---|---|---|
+| The simulator's list (walks in from 25 yards) | 346 / 399 / 466 / 443 / 408 | 523 / 596 / 701 / 731 / 762 |
+| Seal of Command only (all raid buffs) | 475 / 400 / 406 / 405 / 342 | 777 / 659 / 668 / 672 / 666 |
+| **Ours, without the Crusader** | 527 / 445 / 458 / 418 / 378 | 791 / 687 / 703 / 712 / 717 |
+| **Ours, the Crusader first** | 441 / 436 / 474 / 452 / 409 | 660 / 651 / 713 / 752 / 770 |
+
+With another paladin's Judgement of the Crusader up, the same swapping list does 851 / 736 / 750 / 759 / 763, to compare with Seal of Command only.
+
+- The Crusader costs a global cooldown and the first judgement. It pays from about 40 seconds on, so Retribution does it on bosses only.
+- Swapping: Seal of Righteousness at three Echoes of Command, and only when Judgement won't be ready before the next swing and a global cooldown. Seal of Command again after one Echo of Righteousness. Two Echoes did about the same.
+- Consecration down to 10, 30 or 50% mana: the same up to 20 s, 30% a little better in long fights alone.
+- Several enemies: Consecration before or after Holy Strike made no clear difference (x2, x3, x5).
+- Undead: Exorcism last was as good as first. Holy Wrath last, for two or more: +6 to 20% in fights of 20 s, a loss in 90 s fights because of its mana. So only above half mana.
+- Without Unsealed Wrath, one-handed: Seal of Command and Seal of Righteousness did the same (241 to 240). With a two-hander Command won (463 to 435).
+- Seal of Wisdom when low on mana was no better.
+
+| Protection, damage / threat | alone, 12 / 20 / 40 s | raid |
+|---|---|---|
+| The simulator's list | 318/1057, 317/1045, 292/959 | 363/1151, 362/1145, 359/1145 |
+| **Ours, one enemy** (Holy Shield, Holy Strike, Consecration) | 339/1138, 333/1113, 299/989 | 399/1282, 378/1215, 361/1157 |
+| **Ours, three enemies** (Consecration first), 20 / 40 / 90 s | 492/1599, 437/1391, 396/1250 | |
+
+Seal of Righteousness gave 1 to 7% more threat than Seal of Fury, but Seal of Fury also shields you with each hit, so it stays, as in the simulator.
+
+Ours, not the simulator's:
+- Auto plays Protection with the most points there and a shield in hand, otherwise Retribution. Holy plays Retribution.
+- Alone against ordinary creatures: Consecration for a single enemy only above 80% mana, for two or more above 40%.
+- Retribution never judges under Seal of Fury, because it taunts.
+
+What stands in for hidden effects in fights:
+- Seals: your own casts, 30 seconds each.
+- Echoes: counted from `PLAYER_SWING`, the event behind the game's own swing timer, and Holy Strike. A miss counts as a hit, which costs an Echo now and then. If the event never comes, swings are guessed from `UnitAttackSpeed`.
+- Hammer of Wrath: `IsSpellUsable`.
+- The kind of creature, where it's hidden: whether Exorcism's range check has an answer. Used only after it gave none on a creature known to be neither undead nor demon.
+
+Not confirmed in the game:
+- That `PLAYER_SWING` reaches addons in dungeon fights. The client's documentation doesn't mark it as hidden. The report counts it ("your swings").
+- That `IsSpellUsable` lights Hammer of Wrath only for the dying, and that Exorcism's range check is silent on other creatures.
+- That a seal stays on when judged, as the simulator has it.
+- Leveling. The simulator only knows level 60.

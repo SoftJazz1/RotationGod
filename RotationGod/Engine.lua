@@ -47,7 +47,13 @@ function Engine.CanCast(class, s, key)
 end
 
 function Engine.Pass(s, seconds)
+    local from = s.t
     s.t = s.t + seconds
+    -- Your swings, looked ahead. The ones that happen are announced by the game.
+    if s.onSwing and s.swing and (s.planning or s.swingGuess) and s.combat and s.near then
+        s.swing = math.max(s.swing, from)
+        while s.swing <= s.t do s.onSwing(s) s.swing = s.swing + math.max(1, s.swingTime or 3.5) end
+    end
     local rate = s.regen or 10
     if s.rush and (s.buff[s.rush] or 0) > s.t then rate = rate * 2 end
     s.energy = math.min(s.maxEnergy, s.energy + rate * seconds)
@@ -99,6 +105,7 @@ end
 -- The next `count` abilities, each with the seconds until it goes.
 function Engine.Plan(class, state, count)
     local s, plan, start = Engine.Copy(state), {}, state.t
+    s.planning = true
     -- What you're casting now comes first, and isn't shown.
     if s.casting then
         local key = s.casting.key

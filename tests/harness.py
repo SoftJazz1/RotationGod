@@ -14,7 +14,7 @@ def measure(text, name, size, width, spacing):
 COSTS = {}
 def boot(setup='', game='rogue'):
     lua = LuaRuntime(unpack_returned_tuples=True); g = lua.globals(); g.Measure = measure; g.MediaExists = lambda p: os.path.exists(local(p)); g.Costs = lua.table()
-    lua.execute(open(HERE + '/wow_mock.lua', encoding='utf8').read()); [lua.execute(open(HERE + '/' + part + '_game.lua', encoding='utf8').read()) for part in (('caster',) if game in ('mage', 'shaman') else ()) + (game,)]; lua.execute(setup)
+    lua.execute(open(HERE + '/wow_mock.lua', encoding='utf8').read()); [lua.execute(open(HERE + '/' + part + '_game.lua', encoding='utf8').read()) for part in (('caster',) if game in ('mage', 'shaman', 'paladin') else ()) + (game,)]; lua.execute(setup)
     ns = lua.eval('{}'); run = lua.eval('function(s,n,t) local f,e=loadstring(s,"@"..n) if not f then error(e) end f("RotationGod",t) end')
     for line in open(ADDON + '/RotationGod.toc', encoding='utf8'):
         line = line.strip()

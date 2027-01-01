@@ -1,6 +1,6 @@
 -- RotationGod only shows icons. It never casts, targets or presses anything by itself. The Pick Lock button acts when you click it.
 local NAME, RG = ...
-RG.VERSION = "0.12.4"
+RG.VERSION = "0.13.0"
 RG.classes = {}
 
 RG.DEFAULTS = {
@@ -24,6 +24,8 @@ RG.DEFAULTS = {
     cone = true,         -- Mage: step in for Cone of Cold
     form = "auto",       -- Shaman: "ranged", "melee", or "auto" by talents
     totems = true,       -- Shaman: suggest totems
+    duty = "auto",       -- Paladin: "ret", "prot", or "auto" by talents and shield
+    crusader = true,     -- Paladin: judge Seal of the Crusader
     count = true,        -- count enemies by their nameplates, for what hits several
     poisons = true,      -- the small window for what ran out: poisons, Flash Powder, pet, ammo, mana gem, weapon buff
     flash = true,        -- the Flash Powder reminder pulses in capital cities

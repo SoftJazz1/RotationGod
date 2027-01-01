@@ -749,21 +749,98 @@ for level in (1, 4, 8, 10, 14, 20, 26, 32, 40, 50, 59):
             check(tag + 'pulls with Lightning Bolt', [x for x in n if x != 'LightningShield'][0] == 'LightningBolt', n); check(tag + 'no totems, no cooldowns', not (TOTEMS | {'BloodFury', 'ChainLightning'}) & set(n), n)
             check(tag + 'shield once', n.count('LightningShield') == (level >= 8), n); check(tag + 'shocks', ('FlameShock' in n) == (level >= 10) and (level < 4 or 'EarthShock' in n or 'LightningBolt' in n[4:]), n)
 
+# Paladin: every build for 75 seconds on a boss
+def paladin(spec, setup='', kind='worldboss', group=True): return cast('paladin', spec, RICH + setup, kind, group)
+def used_up(lua): return [list(r.values()) for r in lua.eval('Used').values()]
+for spec, points, plays, must, never in (
+        ('Unsealed', '12/8/31', 'ret', 'SealOfTheCrusader Judgement SealOfCommand SealOfRighteousness HolyStrike Consecration', 'SealOfFury Exorcism HolyWrath HammerOfWrath HolyShield RighteousFury SwiftJudgement HolyShock'),
+        ('Shock', '23/0/28', 'ret', 'SealOfTheCrusader Judgement SealOfCommand HolyStrike Consecration HolyShock DivineFavor', 'SealOfFury SealOfRighteousness Exorcism HolyWrath HammerOfWrath HolyShield RighteousFury'),
+        ('Prot', '0/35/16', 'prot', 'RighteousFury SealOfTheCrusader Judgement SwiftJudgement SealOfFury HolyShield HolyStrike Consecration', 'SealOfCommand SealOfRighteousness Exorcism HolyWrath HammerOfWrath')):
+    lua = paladin(spec); name, text, total = lua.eval('RG.Tracker.Spec()'); check(spec + ' paladin talents', text == points and total == 51, text); n = pressed(lua)
+    check(spec + ' paladin: fights the way its talents ask', lua.eval('RG.Tracker.model.style') == plays); check(spec + ' paladin: uses its spells', set(must.split()) <= set(n), n); check(spec + ' paladin: nothing else', not set(never.split()) & set(n), n)
+    check(spec + ' paladin: the Crusader first, once', n[:3 if plays == 'prot' else 2][-2:] == ['SealOfTheCrusader', 'Judgement'] and n.count('SealOfTheCrusader') == 1, n); check(spec + ' paladin: keeps going', len(n) >= 28, len(n))
+    check(spec + ' paladin: judges on cooldown', n.count('Judgement') >= (8 if plays == 'ret' else 7), n.count('Judgement'))
+    if spec == 'Shock': check('Divine Favor goes into Holy Shock', n[n.index('DivineFavor') + 1] == 'HolyShock', n)
+    if spec == 'Unsealed': u = used_up(lua); check('Echoes of Command are used three at a time', len(u) >= 8 and all(r[1] == 3 for r in u if r[0] == 'SealOfCommand'), u); check('Judgement goes off under Seal of Command', lua.eval('(function() local n, all = 0, 0 for _, s in ipairs(Judged) do all = all + 1 if s == "SealOfCommand" then n = n + 1 end end return n / all end)()') >= 0.75)
+    check(spec + ' paladin: report', 'plays auto (now %s)' % plays in lua.eval('RG.Report.Text()') and 'your swings' in lua.eval('RG.Report.Text()'))
+    for more in (BLIND, BLIND + 'Game.mute = true ', BLIND + 'Game.miss = 0.1 ', 'Game.miss = 0.1 '):
+        dark = paladin(spec, more); h = pressed(dark); check(spec + ' paladin, %s: much the same' % more, abs(len(h) - len(n)) <= 4 and set(must.split()) <= set(h) and not set(never.split()) & set(h), (len(n), len(h), h))
+        if spec == 'Unsealed': u = [r[1] for r in used_up(dark) if r[0] == 'SealOfCommand']; check('Echoes, %s' % more, len(u) >= 5 and sum(u) / len(u) >= (2.2 if 'mute' in more else 2.5), u)
+
+# Paladin: details
+lua = paladin('Unsealed', 'RotationGodDB = { crusader = false } '); n = pressed(lua, 40); check('the Crusader switched off', 'SealOfTheCrusader' not in n and n[:2] == ['SealOfCommand', 'Judgement'], n)
+lua = paladin('Unsealed', '', 'normal', False); n = pressed(lua, 30); check('an ordinary creature: no Crusader', 'SealOfTheCrusader' not in n and n[:3] == ['SealOfCommand', 'Judgement', 'HolyStrike'], n)
+lua = paladin('Unsealed', 'Game.distance = 9 '); lua.execute('Mark(20303, 30) Sim.Wait(0.3)'); n = pressed(lua, 6); check('another paladin judged the Crusader already', n[0] == 'SealOfCommand', n)
+lua = paladin('Prot', '', 'elite'); n = pressed(lua, 30); check('a tank pulls an elite with the Crusader', n[:3] == ['RighteousFury', 'SealOfTheCrusader', 'Judgement'], n)
+lua = paladin('Prot', '', 'normal', False); n = pressed(lua, 30); check('alone, ordinary: straight to Seal of Fury', 'SealOfTheCrusader' not in n and 'SealOfFury' in n, n)
+lua = paladin('Prot', 'Game.gear[17] = nil '); n = pressed(lua, 30); check('no shield: no Holy Shield, and it plays Retribution', 'HolyShield' not in n and lua.eval('RG.Tracker.model.style') == 'ret', n)
+lua = paladin('Prot', 'Game.gear[17] = nil RotationGodDB = { duty = "prot" } '); n = pressed(lua, 30); check('no shield, Prot by hand: still no Holy Shield', 'HolyShield' not in n and 'SealOfFury' in n, n)
+lua = paladin('Unsealed', 'RotationGodDB = { duty = "prot" } '); check('Prot by hand', 'SealOfFury' in pressed(lua, 20) and lua.eval('RG.Tracker.model.style') == 'prot'); lua = paladin('Prot', 'RotationGodDB = { duty = "ret" } '); check('Ret by hand: no Seal of Fury', 'SealOfFury' not in pressed(lua, 20))
+def undead(spec, more='', kind='elite', s=40, type_=6):
+    lua = paladin(spec, more, kind); lua.execute('local e = Enemy("%s") e.type = %d Target(e) Sim.Wait(0.3)' % (kind, type_)); return pressed(lua, s)
+for spec in ('Unsealed', 'Shock', 'Prot'):
+    for kind in (6, 3): check(spec + ': Exorcism on undead and demons, %d' % kind, 'Exorcism' in undead(spec, type_=kind))
+    check(spec + ': not on beasts', not {'Exorcism', 'HolyWrath'} & set(undead(spec, 'Game.adds = 2 ', type_=1)))
+    n = undead(spec, 'Game.adds = 2 '); check(spec + ': Holy Wrath for a pack of undead', ('HolyWrath' in n) == (spec != 'Prot'), n)
+    lua = paladin(spec); lua.execute('Follow(5) Game.dying = true'); n = pressed(lua, 20); check(spec + ': Hammer of Wrath when the game lights it up', 'HammerOfWrath' in n, n)
+for more, want in (('', True), ('Game.reveal = false ', False)):
+    lua = paladin('Unsealed', 'Game.hide = { guid = true } ' + more, 'elite'); lua.execute('Sim.Wait(0.5) Game.dungeon = true local e = Enemy("elite") e.type = 6 Target(e) Sim.Wait(0.3)'); n = pressed(lua, 30); check('kind hidden, range check %s' % ('tells' if want else 'says nothing'), ('Exorcism' in n) == want, n)
+    lua.execute('Game.combat = false local e = Enemy("elite") e.type = 1 Target(e) Sim.Wait(0.3)')
+    if want: check('kind hidden, a beast', 'Exorcism' not in pressed(lua, 20))
+lua = paladin('Unsealed', 'Game.immuneTo = { [2] = true } ', 'elite'); lua.execute('local e = Enemy("elite") e.type = 6 Target(e) Sim.Wait(0.3)'); n = pressed(lua, 40); check('immune to holy: Exorcism tried once or twice', n.count('Exorcism') <= 2 and n.count('HolyStrike') >= 3, n)
+lua = cast('paladin', 'Unsealed', 'Game.mana = 1500 Game.maxMana = 4000 Game.manaRegen = 5 ', 'normal', False); check('alone and low: no Consecration', 'Consecration' not in pressed(lua, 20))
+lua = paladin('Unsealed', 'Game.distance = 25 ', 'normal', False); first = lua.eval('Shown()'); check('from afar: seal, judge, walk in', first.startswith('SealOfCommand Judgement HolyStrike'), first)
+lua = paladin('Prot', 'Game.adds = 2 ', 'elite'); n = pressed(lua, 20); check('a pack: Consecration before Holy Strike', n.index('Consecration') < n.index('HolyStrike'), n)
+
+# Paladin while leveling
+def raised(level, hid):
+    for build in ('', '--0523300121', '-053021023', '05025210221') if level >= 20 else ('',):
+        for hands in ('', 'Game.gear[17] = nil '):
+            lua = paladin('', 'Level(%d) Build("%s") %s' % (level, build, hands) + hid, 'normal', False); n = pressed(lua, 35); tag = 'paladin level %d %s%s%s: ' % (level, build, hid, hands); tank = build.startswith('-0') and not hands; best = 'SealOfFury' if tank else 'SealOfCommand' if build.startswith('--') else 'SealOfRighteousness'
+            check(tag + 'its seal first and kept up', [x for x in n if x != 'RighteousFury'][0] == best and n.count(best) >= 2 and not {x for x in n if x.startswith('Seal')} - {best}, n)
+            check(tag + 'judges', ('Judgement' in n) == (level >= 4), n); check(tag + 'strikes', ('HolyStrike' in n) == (level >= 6), n); check(tag + 'no cooldowns', 'DivineFavor' not in n, n)
+
+# Paladin while leveling, part 1
+for level in (1, 4, 6, 10, 14, 20, 29, 34): raised(level, '')
+
+# Paladin while leveling, part 2
+for level in (40, 44, 50, 59): raised(level, '')
+
+# Paladin while leveling, part 3
+for level in (1, 4, 6, 10, 14, 20, 29, 34): raised(level, BLIND)
+
+# Paladin while leveling, part 4
+for level in (40, 44, 50, 59): raised(level, BLIND)
+
+# Paladin while leveling, part 5
+for level in (1, 4, 6, 10, 14, 20, 29, 34): raised(level, 'Game.noAttack = true ')
+
+# Paladin while leveling, part 6
+for level in (40, 44, 50, 59): raised(level, 'Game.noAttack = true ')
+
+# Paladin while leveling, part 7
+for level in (1, 4, 6, 10, 14, 20, 29, 34): raised(level, BLIND + 'Game.mute = true ')
+
+# Paladin while leveling, part 8
+for level in (40, 44, 50, 59): raised(level, BLIND + 'Game.mute = true ')
+
 # Mage and shaman: reminders, settings, talents, pictures
 def said(game, setup):
-    lua = cast(game, '', 'IsResting = function() return Game.rest end ' + setup); lua.execute('Sim.Wait(1)'); return lua.eval('(function() local t = {} for _, f in ipairs(Sim.frames) do if f._parent == RotationGodPoisons and f._shown and f.hand and RotationGodPoisons._shown then t[#t + 1] = f.hand:GetText() .. ": " .. f.say:GetText() end end return table.concat(t, ", ") end)()')
+    lua = cast(game, 'Prot' if game == 'paladin' else '', 'IsResting = function() return Game.rest end ' + setup); lua.execute('Sim.Wait(1)'); return lua.eval('(function() local t = {} for _, f in ipairs(Sim.frames) do if f._parent == RotationGodPoisons and f._shown and f.hand and RotationGodPoisons._shown then t[#t + 1] = f.hand:GetText() .. ": " .. f.say:GetText() end end return table.concat(t, ", ") end)()')
 for game, setup, want in (('mage', '', ''), ('mage', 'Game.known[759] = "x" Game.known[10054] = "x"', 'Mana gem: None'), ('mage', 'Game.known[10054] = "x" Game.items[8007] = 1', ''), ('mage', 'Game.known[10054] = "x" Game.rest = true', ''), ('mage', 'Game.known[10054] = "x" RotationGodDB = { poisons = false }', ''),
-        ('shaman', '', 'Weapon: No buff'), ('shaman', 'Game.imbue = { [0] = 1800 }', ''), ('shaman', 'Game.imbue = { [0] = 110 }', 'Weapon: 2 min left'), ('shaman', 'Game.rest = true', ''), ('shaman', 'Game.gear = {}', ''), ('shaman', 'Level(1)', '')):
+        ('shaman', '', 'Weapon: No buff'), ('shaman', 'Game.imbue = { [0] = 1800 }', ''), ('shaman', 'Game.imbue = { [0] = 110 }', 'Weapon: 2 min left'), ('shaman', 'Game.rest = true', ''), ('shaman', 'Game.gear = {}', ''), ('shaman', 'Level(1)', ''),
+        ('paladin', 'Game.known[19740] = "x" Game.known[465] = "x"', 'Blessing: None, Aura: None, Righteous Fury: Off'), ('paladin', 'Game.known[19740] = "x" Game.known[465] = "x" Gain(25898, 900) Gain(10301, 9000)', 'Righteous Fury: Off'), ('paladin', 'Game.known[19740] = "x" Gain(20217, 900) Gain(25780, 900)', ''),
+        ('paladin', 'Unsealed() Gain(25780, 900)', 'Righteous Fury: Still on'), ('paladin', 'Unsealed()', ''), ('paladin', 'Game.group = false', ''), ('paladin', 'Game.known[19740] = "x" Game.combat = true', ''), ('paladin', 'Game.known[19740] = "x" Game.rest = true', ''), ('paladin', 'Level(1)', '')):
     got = said(game, setup + ' '); check('%s reminder: %s' % (game, setup or 'nothing special'), got == want, got)
-for game, spec, want in (('mage', 'Fire', ('School', 'Step in for Cone of Cold', 'Mana gems', 'Count enemies', 'Mana gem', 'Mana bar', 'Arcane')), ('shaman', 'Enhance', ('Totems', 'Count enemies', 'Weapon buff', 'Mana bar', 'Ranged', 'Enhance'))):
+for game, spec, want in (('mage', 'Fire', ('School', 'Step in for Cone of Cold', 'Mana gems', 'Count enemies', 'Mana gem', 'Mana bar', 'Arcane')), ('shaman', 'Enhance', ('Totems', 'Count enemies', 'Weapon buff', 'Mana bar', 'Ranged', 'Enhance')), ('paladin', 'Unsealed', ('Judge the Crusader', 'Count enemies', 'Blessing, aura and Righteous Fury', 'Mana bar', 'Prot', 'Ret', 'Holy'))):
     lua = cast(game, spec); lua.execute('RotationGodMinimapButton:Click()'); t = lua.eval('(function() local t = {} for _, f in ipairs(Sim.frames) do for _, c in ipairs(f._children) do if c._text then t[#t + 1] = c._text end end end return table.concat(t, "|") end)()')
     check(game + ' settings', all(x in t for x in want) and 'Backstab' not in t and "Hunter's Mark" not in t, t)
-for game, specs, count in (('mage', ('Arcane', 'ArcaneFire', 'Fire', 'Frostfire', 'Frost'), 6), ('shaman', ('Elemental', 'Focus', 'Enhance', 'Resto'), 4)):
+for game, specs, count in (('mage', ('Arcane', 'ArcaneFire', 'Fire', 'Frostfire', 'Frost'), 6), ('shaman', ('Elemental', 'Focus', 'Enhance', 'Resto'), 4), ('paladin', ('Unsealed', 'Shock', 'Prot', 'Heal'), 4)):
     for spec in specs: lua = cast(game, spec); check(spec + ': its own build is recognised, nothing to fix', lua.eval('RG.Talents.Advice().missing') == 0 and lua.eval('RG.Talents.Advice().wrong') == 0, lua.eval('RG.Talents.Say(RG.Talents.Advice())'))
     check(game + ': all builds tried', lua.eval('#RG.class.builds') == count)
     for i in range(1, count + 1): lua = H.boot('Level(60)', game); got = lua.eval('(function() local b, have = RG.class.builds[%d], {} for p = 1, 51 do local add = RG.Talents.Next(have, b, 1) local id = next(add) if not id then return p end have[id] = (have[id] or 0) + 1 end return "all" end)()' % i); check('%s build %d can be reached point by point' % (game, i), got == 'all', got)
 if len(sys.argv) > 1:
-    for game, spec in (('mage', 'Fire'), ('shaman', 'Enhance')): lua = cast(game, spec, 'Game.known[10054] = "x" '); lua.execute('Follow(16) Sim.Wait(1.5)'); H.shot(lua, sys.argv[1] + '/%s_bar.png' % game, (440, 520, 880, 760)); lua.execute('RotationGodMinimapButton:Click() RotationGodSettings:Hide() OpenTalents()'); H.shot(lua, sys.argv[1] + '/%s_talents.png' % game, (30, 40, 1250, 780))
+    for game, spec in (('mage', 'Fire'), ('shaman', 'Enhance'), ('paladin', 'Unsealed')): lua = cast(game, spec, 'Game.known[10054] = "x" '); lua.execute('Follow(16) Sim.Wait(1.5)'); H.shot(lua, sys.argv[1] + '/%s_bar.png' % game, (440, 520, 880, 760)); lua.execute('RotationGodMinimapButton:Click() RotationGodSettings:Hide() OpenTalents()'); H.shot(lua, sys.argv[1] + '/%s_talents.png' % game, (30, 40, 1250, 780))
 
 # The settings window: tabs, whole pixels at every resolution, nothing outside its card
 TAB = 'for _, f in ipairs(Sim.frames) do if f._type == "Button" and f.label and f.label:GetText() == "%s" then f:Click() break end end '
@@ -771,12 +848,12 @@ EDGES = '''(function() local win, k = RotationGodSettings, %s local out, n = {},
     for _, o in ipairs(DrawList()) do if o.kind == "tex" and o.file:find("ui_") then n = n + 1 for _, v in ipairs({ o.l * k, o.t * k, o.r * k, o.b * k }) do if math.abs(v - math.floor(v + 0.5)) > 0.02 then out[#out + 1] = o.file:match("ui_%%S+") .. " " .. v end end end end
     return n > 50 and table.concat(out, ", ", 1, math.min(6, #out)) or "nothing drawn" end)()'''
 for wide, high, scale, want in ((2560, 1600, 1, 'ui_%S+_20'), (1280, 800, 1, '_10'), (1920, 1200, 1, '_15'), (3840, 2400, 1, '_30'), (2560, 1600, 0.7, '_15'), (1366, 854, 0.64, '_10')):
-    for game, names_ in ((g, ('Rotation', 'Look', 'Extras', 'Talents')) for g in ('rogue', 'hunter', 'mage', 'shaman')):
-        lua = H.boot('Sim.wide, Sim.tall, UIParent._scale = %d, %d, 1 %s' % (wide, high, {'rogue': 'Subtlety()', 'hunter': 'Weave()', 'mage': 'Fire()', 'shaman': 'Enhance()'}[game]), game); lua.execute('UIParent.GetEffectiveScale = function() return %g end UIParent.GetHeight = function() return 800 / %g end UIParent.GetWidth = function() return 1280 / %g end RotationGodMinimapButton:Click()' % (scale, scale, scale))
+    for game, names_ in ((g, ('Rotation', 'Look', 'Extras', 'Talents')) for g in ('rogue', 'hunter', 'mage', 'shaman', 'paladin')):
+        lua = H.boot('Sim.wide, Sim.tall, UIParent._scale = %d, %d, 1 %s' % (wide, high, {'rogue': 'Subtlety()', 'hunter': 'Weave()', 'mage': 'Fire()', 'shaman': 'Enhance()', 'paladin': 'Unsealed()'}[game]), game); lua.execute('UIParent.GetEffectiveScale = function() return %g end UIParent.GetHeight = function() return 800 / %g end UIParent.GetWidth = function() return 1280 / %g end RotationGodMinimapButton:Click()' % (scale, scale, scale))
         for one in names_:
             lua.execute(TAB % one); bad = lua.eval(EDGES % (high / 800)); check('whole pixels: %dx%d at %g, %s, %s' % (wide, high, scale, game, one), bad == '', bad)
         l, b, r, t = lua.eval('Rect(RotationGodSettings)'); check('fits the screen: %dx%d at %g, %s' % (wide, high, scale, game), l >= 0 and b >= 0 and r <= 1280 and t <= 800, (l, b, r, t))
-for game, spec in (('rogue', 'Subtlety'), ('hunter', 'Marks'), ('mage', 'Fire'), ('shaman', 'Enhance')):
+for game, spec in (('rogue', 'Subtlety'), ('hunter', 'Marks'), ('mage', 'Fire'), ('shaman', 'Enhance'), ('paladin', 'Unsealed')):
     lua = H.boot(spec + '() Game.items[5140] = 20 ', game); lua.execute('Sim.fontsLoaded = true RotationGodMinimapButton:Click()')
     for one in ('Rotation', 'Look', 'Extras', 'Talents'):
         lua.execute(TAB % one); shown = lua.eval('(function() local n = "" for _, p in ipairs(RotationGodSettings.pages) do if p._shown then n = n .. p.name end end return n end)()'); check(game + ' tab: ' + one, shown == one, shown)

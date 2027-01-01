@@ -1,8 +1,8 @@
 ## Interface: 16001
 ## Title: |cff69a7ffRotationGod|r
-## Notes: Shows the best next ability and the ones after it, from simulated rotations. Rogue, Hunter, Mage and Shaman.
+## Notes: Shows the best next ability and the ones after it, from simulated rotations. Rogue, Hunter, Mage, Shaman and Paladin.
 ## Author: RotationGod
-## Version: 0.12.4
+## Version: 0.13.0
 ## Category: Combat
 ## IconTexture: Interface\AddOns\RotationGod\Media\logo.tga
 ## SavedVariables: RotationGodDB
@@ -18,6 +18,8 @@ Classes\Mage.lua
 Classes\MageTalents.lua
 Classes\Shaman.lua
 Classes\ShamanTalents.lua
+Classes\Paladin.lua
+Classes\PaladinTalents.lua
 Tracker.lua
 Talents.lua
 Report.lua

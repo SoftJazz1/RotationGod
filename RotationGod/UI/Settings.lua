@@ -255,6 +255,12 @@ local function fightPage()
         f = card(p)
         switch(f, "Totems", "totems", "Against elites and bosses. Magma Totem for several enemies too.")
         switch(f, "Count enemies", "count", "By their nameplates. Two or more: Chain Lightning, or Fire Nova up close.")
+    elseif RG.className == "PALADIN" then
+        choice(f, "Fight", "duty", { { "Auto", "auto" }, { "Ret", "ret" }, { "Prot", "prot" } }, "Auto: Prot with those talents and a shield, otherwise Ret.")
+        close(f)
+        f = card(p)
+        switch(f, "Judge the Crusader", "crusader", "On bosses, and when a tank pulls. Switch it off when another paladin does it.")
+        switch(f, "Count enemies", "count", "By their nameplates. Two or more: Consecration sooner, Holy Wrath on undead and demons.")
     else
         choice(f, "Fight", "style", { { "Auto", "auto" }, { "Ranged", "ranged" }, { "Weave", "weave" }, { "Melee", "melee" } }, "Auto goes by your talents.")
         close(f)
@@ -292,6 +298,8 @@ local function alertPage()
         switch(f, "Mana gem", "poisons", "A small window when you carry none. Not while resting.")
     elseif RG.className == "SHAMAN" then
         switch(f, "Weapon buff", "poisons", "A small window when it's missing or about to run out. Not while resting.")
+    elseif RG.className == "PALADIN" then
+        switch(f, "Blessing, aura and Righteous Fury", "poisons", "A small window when one is missing. Not while resting.")
     end
     switch(f, "Gold tracker", "gold", "A thin strip with the gold you made, how much that is an hour, and for how long. Goes on after a logout, until you press reset. Drag it anywhere.", function() RG.Gold() end)
     switch(f, "Skins in the gold tracker", "skins", "Leather, hides and scales you loot, at the auction or vendor price, whichever is higher. Auction prices need Forever Profiteer or Auctionator.", function() if RG.GoldNow then RG.GoldNow() end end)
