@@ -1,6 +1,6 @@
 -- RotationGod only shows icons. It never casts, targets or presses anything by itself. The Pick Lock button acts when you click it.
 local NAME, RG = ...
-RG.VERSION = "0.12.3"
+RG.VERSION = "0.12.4"
 RG.classes = {}
 
 RG.DEFAULTS = {

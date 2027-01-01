@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.12.4
+
+- **Rogue, Death Mark builds, on bosses:** three small timing changes, together about 1.5% more damage in a 3-minute fight in the simulator, more in shorter ones.
+- Thistle Tea is suggested as soon as you are at 25 energy or less. Before, it waited for Garrote and Rupture to run out.
+- Premeditation is kept until Death Mark is at most 3 seconds away.
+- Shank is suggested at four combo points too while Rupture is up, not only up to three.
+
+**Known limits**
+
+- Tested in a simulation so far, not in the game.
+- Ordinary enemies, bosses immune to bleeds and builds with Improved Slice and Dice keep the old timing.
+
 ## 0.12.3
 
 - **Rogue, Combat:** Blade Flurry is now suggested on ordinary enemies too, when two or more are close to you, after Slice and Dice. Adrenaline Rush and the other big cooldowns still wait for bosses.

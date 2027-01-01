@@ -261,3 +261,19 @@ Simulator, level 60 enemies, Combat 16/35/0 with a sword and a mace, damage per 
 | 2 enemies, 30 s | 990 | 593 |
 
 It comes back every 2 minutes, Adrenaline Rush every 5, so only Blade Flurry is suggested there. Not confirmed in the game.
+
+## Small timings on bosses (0.12.4)
+
+Simulator, commit 98b4a38, Subtlety 13/7/31 (Hemorrhage, Death Mark, no Slice and Dice), raid boss, full buffs. The addon's list was written out for it and about 130 changes tried one or two at a time, then the best again with two other seeds, 6000 fights a row, reaction 0.1 and 0.3 s. Damage per second, mean of the two:
+
+| | 60 s | 120 s | 180 s | 300 s |
+|---|---|---|---|---|
+| 0.12.3 | 1067 | 1035 | 1033 | 1026 |
+| Thistle Tea at 25 energy or less, whatever the bleeds | +52 | +22 | +9 | +4 |
+| and Premeditation with Death Mark 3 s away or less | +55 | +28 | +12 | +7 |
+| and Shank up to four points | +60 | +31 | +16 | +9 |
+
+- Shank up to four points starved Rupture in the stand-in game, which has no lucky extra points. Two more runs (other seeds, 5000 fights), against tea and Premeditation: always +5 / +3 / +4 / +2, **only while Rupture is up +6 / +4 / +5 / +5**. The addon uses the last one.
+- The old tea rule left it unused in half of the 60 s fights and a quarter of the 120 s ones. Its cooldown is 5 minutes.
+- Worse or no better: Death Mark at five points, with both bleeds up or with energy saved; Rupture first in the opener; refreshing bleeds early; Slice and Dice; Eviscerate with spare points; other limits for saving energy; no Vanish.
+- Only for that case. Not simulated, so unchanged: ordinary enemies, enemies immune to bleeds, builds with Improved Slice and Dice.

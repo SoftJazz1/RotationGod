@@ -35,6 +35,23 @@ check('Combat', {'SliceAndDice', 'Eviscerate', 'SinisterStrike', 'BladeFlurry', 
 check('Combat daggers uses Backstab', 'Backstab' in D and 'SinisterStrike' not in D)
 check('Assassination', {'Mutilate', 'SliceAndDice', 'Eviscerate', 'ColdBlood'} <= set(A) and 'SinisterStrike' not in A)
 
+# Death Mark builds on a boss: Thistle Tea at once, Premeditation close to Death Mark, Shank up to four points
+def moment(energy, cp, dm=0, spec='Subtlety', kind='worldboss', more='', setup=''):
+    lua = start(spec, 'Game.items[7676] = 5 Game.group = true ' + setup, kind)
+    lua.execute('Game.stealth = false Game.combat = true Game.energy = 100 Press("Hemorrhage") Sim.Wait(1.2) Game.cd = { [1325758] = { Sim.now, %s }, [14278] = { Sim.now, 20 }, [1857] = { Sim.now, 300 }, [14185] = { Sim.now, 600 }, [1259799] = { Sim.now, 180 } } local a = Game.target.auras a[11290], a[11275] = Sim.now + 15, Sim.now + 15 Game.energy, Game.cp = %s, %s %s Sim.Fire("SPELL_UPDATE_COOLDOWN") Sim.Wait(0.6)' % (dm, energy, cp, more)); return lua
+def now(lua): return lua.eval('RG.plan[1].key'), lua.eval('RG.plan[1].wait')
+NOSHANK = 'Game.cd[1329549] = { Sim.now, 10 } Game.cd[14183] = { Sim.now, 120 } '
+check('tea at low energy with both bleeds up', now(moment(10, 2, 8, more=NOSHANK))[0] == 'thistleTea', now(moment(10, 2, 8, more=NOSHANK)))
+check('no tea with energy left', now(moment(40, 2, 8, more=NOSHANK))[0] != 'thistleTea', now(moment(40, 2, 8, more=NOSHANK)))
+check('no tea on ordinary enemies', now(moment(10, 2, 8, kind='normal', more=NOSHANK))[0] != 'thistleTea')
+check('Slice and Dice builds: tea as before', now(moment(10, 2, 8, spec='SubtletySlice', more=NOSHANK))[0] != 'thistleTea')
+SHANKED = 'Game.cd[1329549] = { Sim.now, 10 } '
+check('Premeditation waits for Death Mark', now(moment(60, 2, 8, more=SHANKED))[0] != 'premeditation', now(moment(60, 2, 8, more=SHANKED)))
+check('Premeditation with Death Mark close', now(moment(60, 2, 2, more=SHANKED))[0] == 'premeditation', now(moment(60, 2, 2, more=SHANKED)))
+check('Slice and Dice builds: Premeditation as before', now(moment(60, 2, 8, spec='SubtletySlice', more=SHANKED))[0] == 'premeditation')
+check('Shank at four points on a boss', now(moment(60, 4, 8))[0] == 'shank' and now(moment(60, 5, 8))[0] != 'shank', (now(moment(60, 4, 8)), now(moment(60, 5, 8))))
+check('Shank at three on ordinary enemies', now(moment(60, 4, 8, kind='normal'))[0] != 'shank' and now(moment(60, 3, 8, kind='normal'))[0] == 'shank')
+
 # With the game hiding its values, the suggestions stay the same
 for points in ('false', 'true'):
     for spec in SPECS:

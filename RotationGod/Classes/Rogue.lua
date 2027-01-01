@@ -70,6 +70,8 @@ local function marks(s) return s.known.deathMark or false end
 -- s.low: little health left, where the game tells. In dungeons it doesn't, and the bar lets the game draw it (Bar.lua).
 local function dying(s) return s.pack and s.low and marks(s) and s.known.eviscerate or false end
 local function spread(s) return s.pack and marks(s) and openWounds(s) end
+-- Ours: Death Mark builds on a boss that bleeds (docs/NOTES.md, "Small timings on bosses"). Without Slice and Dice: only that was simulated.
+local function bossMarks(s) return s.big and marks(s) and not s.noBleed and not useSlice(s) end
 local function eurekaNow(s)
     return s.big and Ready(s, "eureka") and (not s.known.adrenalineRush or Buff(s, "adrenalineRush") > 0 or Wait(s, "adrenalineRush") > 120)
 end
@@ -103,16 +105,17 @@ local list = {
     { hold = true, when = function(s) return s.combat and eurekaNow(s) and s.energy < 90 end },
     -- Ours: only while none of its energy is lost. The simulator says 80 or less, which is the same without Flash of Steel.
     -- With it, both cutoffs do the same damage there (docs/NOTES.md).
-    { "shank", when = function(s) return s.energy - E.Cost(RG.classes.ROGUE, s, "shank") + shankEnergy(s) <= s.maxEnergy and (T(s, "bootKnife") == 0 or s.cp <= 3) end },
+    { "shank", when = function(s) return s.energy - E.Cost(RG.classes.ROGUE, s, "shank") + shankEnergy(s) <= s.maxEnergy and (T(s, "bootKnife") == 0 or s.cp <= (bossMarks(s) and Debuff(s, "rupture") > 0 and 4 or 3)) end },
     { "eluneLight", big = true, when = function(s) return s.known.adrenalineRush and (Ready(s, "adrenalineRush") and Buff(s, "sliceAndDice") > 0 or Wait(s, "adrenalineRush") >= 114) end },
     { "adrenalineRush", big = true, when = function(s) return Buff(s, "sliceAndDice") > 0 and (s.energy <= 50 or Buff(s, "eluneLight") > 0) end },
     { "eureka", big = true, when = function(s) return s.combat and eurekaNow(s) end },
     { "thistleTea", big = true, when = function(s)
         if not s.combat then return false end
+        if bossMarks(s) then return s.energy <= 25 end
         if marks(s) then return s.energy <= 25 and Debuff(s, "garrote") <= 5 and Debuff(s, "rupture") <= 5 end
         return s.energy <= (s.known.eureka and 25 or 15) and (s.cp < 5 or Buff(s, "eureka") > 0)
     end },
-    { "premeditation", big = true, when = function(s) return s.combat and s.cp <= 3 end },
+    { "premeditation", big = true, when = function(s) return s.combat and s.cp <= 3 and (not bossMarks(s) or Wait(s, "deathMark") <= 3) end },
     { "eviscerate", when = function(s) return dying(s) and s.cp >= 3 end },
     { "rupture", when = function(s) return spread(s) and not dying(s) and s.cp >= 3 and Debuff(s, "rupture") == 0 and T(s, "flawlessExecution") == 0 end },
     { "deathMark", when = function(s) return s.cp >= 4 and not dying(s) end },

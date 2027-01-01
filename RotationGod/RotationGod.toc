@@ -2,7 +2,7 @@
 ## Title: |cff69a7ffRotationGod|r
 ## Notes: Shows the best next ability and the ones after it, from simulated rotations. Rogue, Hunter, Mage and Shaman.
 ## Author: RotationGod
-## Version: 0.12.3
+## Version: 0.12.4
 ## Category: Combat
 ## IconTexture: Interface\AddOns\RotationGod\Media\logo.tga
 ## SavedVariables: RotationGodDB
