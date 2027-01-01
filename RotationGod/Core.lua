@@ -1,6 +1,6 @@
 -- RotationGod only shows icons. It never casts, targets or presses anything by itself. The Pick Lock button acts when you click it.
 local NAME, RG = ...
-RG.VERSION = "0.13.0"
+RG.VERSION = "0.13.1"
 RG.classes = {}
 
 RG.DEFAULTS = {
@@ -30,6 +30,7 @@ RG.DEFAULTS = {
     poisons = true,      -- the small window for what ran out: poisons, Flash Powder, pet, ammo, mana gem, weapon buff
     flash = true,        -- the Flash Powder reminder pulses in capital cities
     locks = true,        -- the Pick Lock button for boxes in your bags
+    unbox = true,        -- and its second click, which opens the box. Off: it only picks
     gold = false,        -- the strip with the gold you made this session
     skins = true,        -- with the skins you looted, at auction or vendor price
     points = true,       -- combo points around the big icon

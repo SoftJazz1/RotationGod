@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.13.1
+
+- **Pick Lock button, pick only:** switch off **Open boxes too** under **Extras** and the button never opens a box. Each click picks the next locked one in your bags, for when you pick other people's boxes. It's on by default, so nothing changes until you switch it.
+
+**Known limits**
+
+- Tested in a simulation so far, not in the game.
+- It's one click per box: the game doesn't let addons pick locks without one.
+
 ## 0.13.0
 
 - **New class: Paladin.** Retribution and Protection, from level 1 to 60. It follows your talents and your shield, or pick Ret or Prot yourself under **Fight**.

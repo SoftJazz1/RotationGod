@@ -360,6 +360,14 @@ b.execute('Put(1, 6, 4632, true)'); check('counts only what you can pick', b.eva
 b = bags('Game.items[5060] = 0 '); b.execute('Put(1, 5, 4632, true)'); check("no Thieves' Tools: says so", b.eval('Look()') == "Pick Lock: No Thieves' Tools" and b.eval('Press()') == 'nothing', b.eval('Look()'))
 b = bags('Game.known[1804] = nil '); b.execute('Put(1, 5, 4632, true)'); check('Pick Lock not learned: no button', b.eval('Look()') == '')
 b = bags(); b.execute('Put(1, 5, 4632, true) RG.Set("locks", false)'); check('switched off: gone', b.eval('Look()') == ''); b.execute('RG.Set("locks", true)'); check('and on again', b.eval('Look()') != '')
+b = bags(); b.execute('RG.Set("unbox", false) Put(1, 5, 4632, true) Put(1, 6, 4632, true) Put(1, 7, 4633, true)'); did = []
+for slot in (5, 6, 7):
+    did.append((b.eval('Look()'), b.eval('Press()')))
+    b.execute('Sim.Fire("UNIT_SPELLCAST_START", "player", "g", 1804) Game.bags[1][%d].shut = false Sim.Fire("UNIT_SPELLCAST_SUCCEEDED", "player", "g", 1804) Sim.Fire("UNIT_SPELLCAST_STOP", "player", "g", 1804) Sim.Wait(0.5)' % slot)
+check('pick only: box after box, none opened', did == [('Pick Lock: 3 boxes', 'pick 1 5'), ('Pick Lock: 2 boxes', 'pick 1 6'), ('Pick Lock: 1 box', 'pick 1 7')], did)
+check('pick only, all picked: gone', b.eval('Look()') == '' and b.eval('Press()') == 'hidden', b.eval('Look()'))
+b.execute('RG.Set("unbox", true) Sim.Wait(0.3)'); check('opening back on: offers them', b.eval('Look()') == 'Open: 3 boxes' and b.eval('Press()') == 'use 1 5', b.eval('Look()'))
+b.execute('RG.Set("unbox", false)'); check('switched off while it says Open: a click opens nothing', b.eval('Press()') == 'hidden', b.eval('Press()'))
 b = bags(); b.execute('RotationGodMinimapButton:Click()'); check('settings open: something to drag', b.eval('Look()') == 'Pick Lock: Nothing locked' and b.eval('Press()') == 'nothing', b.eval('Look()')); b.execute('RotationGodMinimapButton:Click()'); check('and gone with them', b.eval('Look()') == '')
 b = bags(); b.execute('Put(1, 5, 4632, true) local p = RotationGodPickLock p.StopMovingOrSizing = function(s) s:ClearAllPoints() s:SetPoint("TOPLEFT", UIParent, "CENTER", 100, 50) end p._scripts.OnDragStart(p) p._scripts.OnDragStop(p)'); check('letting go after a drag is no click', b.eval('Press()') == 'nothing')
 b.execute('Sim.Wait(0.4)'); check('stays where it was dragged', b.eval('Press()') == 'pick 1 5' and tuple(b.eval('RG.db.pickAt').values()) == (100, 50)); b.execute('RG.ResetPlace()'); check('reset puts it back', b.eval('RG.db.pickAt') is None)

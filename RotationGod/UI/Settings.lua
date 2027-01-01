@@ -291,7 +291,8 @@ local function alertPage()
     if RG.className == "ROGUE" then
         switch(f, "Poisons and Flash Powder", "poisons", "A small window when you run out. Not while resting.")
         switch(f, "Flash Powder flashes", "flash", "In capital cities only. Red when you have none left, amber when you run low.", function(on) if RG.FlashNow then RG.FlashNow(on) end end)
-        switch(f, "Pick Lock button", "locks", "Shows when a box in your bags can be picked. One click picks the lock, the next one opens it. Not in fights or at shops.")
+        switch(f, "Pick Lock button", "locks", "Shows when a box in your bags can be picked. One click picks one lock. Not in fights or at shops.")
+        switch(f, "Open boxes too", "unbox", "The next click opens the box you picked. Off: it only picks, one box after another, and never opens them. For other people's boxes.")
     elseif RG.className == "HUNTER" then
         switch(f, "Pet and ammo", "poisons", "A small window when something is missing. Not while resting.")
     elseif RG.className == "MAGE" then

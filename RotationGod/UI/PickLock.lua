@@ -1,4 +1,5 @@
 -- Rogue: one button for locked boxes in your bags. A click picks the lock, the next click opens the box.
+-- With "Open boxes too" off it never opens anything: a click picks the next locked box, for other people's boxes.
 -- The game does both, and only when you press the button. It's hidden in fights and while a shop, bank, mail or trade is open.
 local _, RG = ...
 local Ask, Plain = RG.Ask, RG.Plain
@@ -51,7 +52,7 @@ local function scan()
                 if state then RG.db.boxes[id] = true end
                 local one = { bag = bag, slot = slot, id = id, open = state == nil }
                 if state == "locked" then n = n + 1 shut = shut or one
-                elseif not state and RG.db.boxes[id] then n = n + 1 open = open or one end
+                elseif not state and RG.db.unbox and RG.db.boxes[id] then n = n + 1 open = open or one end
             end
         end
     end
