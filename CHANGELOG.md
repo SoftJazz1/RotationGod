@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.13.2
+
+- **Rogue, in raids and groups:** Garrote and Rupture no longer disappear halfway through a boss. The game reports everybody's hits on your target, and someone else's "immune" could be taken for yours, which wrote the boss off as immune to bleeds.
+- Once one of your bleeds has held on an enemy, it is never written off for good.
+- If you use a bleed anyway and it works, the suggestions come back.
+
+**Known limits**
+
+- Found in a report from a raid. The fix itself is tested in a simulation so far, not in the game.
+- What was learned today about which dungeon enemies are immune is forgotten once, so expect one try on each kind again.
+
 ## 0.13.1
 
 - **Pick Lock button, pick only:** switch off **Open boxes too** under **Extras** and the button never opens a box. Each click picks the next locked one in your bags, for when you pick other people's boxes. It's on by default, so nothing changes until you switch it.

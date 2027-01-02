@@ -103,6 +103,16 @@ lua = immune('Subtlety'); lua.execute('Sim.Fire("UNIT_SPELLCAST_SUCCEEDED", "pla
 lua = immune('Subtlety', HIDDEN % 'false', 'One.immune = true'); follow(lua, 30); check('works with values hidden', lua.eval('Game.bleeds') == 1 and lua.eval('RG.Tracker.model.noBleed') is True, lua.eval('Game.bleeds'))
 lua = immune('Subtlety', 'Game.late = true ', 'One.immune = true'); follow(lua, 30); check('the word after the cast', lua.eval('Game.bleeds') == 1 and lua.eval('RotationGodDB.noBleed[777]') is True, lua.eval('Game.bleeds'))
 lua = immune('Subtlety', 'Game.silent = true ', 'One.immune = true'); follow(lua, 90); check('and gives up by itself if the game says nothing', lua.eval('Game.bleeds') <= 4, lua.eval('Game.bleeds'))
+# In a raid the game tells about everybody's hits on your target
+WORD = 'Sim.Fire("UNIT_COMBAT", "target", "IMMUNE", "", 0, 1) Sim.Wait(0.1) Sim.Fire("UNIT_COMBAT", "target", "WOUND", "", 90, 1) '
+CAST = 'Sim.Fire("UNIT_SPELLCAST_SUCCEEDED", "player", "cast", 11275) '
+def bled(lua): lua.execute('Game.combat = true Game.stealth = false Game.cp = 5 Game.energy = 100 Sim.Wait(0.3) Press("Rupture") Sim.Wait(1)')
+lua = immune('Subtlety'); lua.execute(CAST + 'Sim.Wait(0.41) ' + WORD + 'Sim.Wait(0.3)'); check("someone else's immune, 0.41s after your bleed: nothing", not lua.eval('RG.Tracker.model.noBleed') and lua.eval('next(RotationGodDB.noBleed) == nil'))
+lua = immune('Subtlety', HIDDEN % 'false'); bled(lua); lua.execute(CAST + WORD + 'Sim.Wait(1)'); was = lua.eval('RG.Tracker.model.noBleed'); lua.execute('Sim.Wait(7)'); check('it bled before: out for a moment, never for good', was is True and not lua.eval('RG.Tracker.model.noBleed'), (was, lua.eval('RG.Tracker.model.noBleed')))
+lua = immune('Subtlety', HIDDEN % 'false'); lua.execute('Game.combat = true ' + CAST + WORD + 'Sim.Wait(20)'); was = lua.eval('RG.Tracker.model.noBleed'); bled(lua); check('marked for good, then a bleed works: back on', was is True and not lua.eval('RG.Tracker.model.noBleed') and lua.eval('next(RotationGodDB.noBleed) == nil'), (was, lua.eval('RG.Tracker.model.noBleed')))
+lua = start('Subtlety', HIDDEN % 'false', 'elite'); lua.execute('RotationGodDB.cooldowns = "always"'); n = []
+for _ in range(6): n += names(follow(lua, 14)); lua.execute('Sim.Fire("UNIT_COMBAT", "target", "IMMUNE", "", 0, 1)')
+check('a raid boss with stray immunes: bleeds to the end', {'Garrote', 'Rupture'} & set(n[-25:]), n[-25:])
 # A dungeon that hides who is who
 HIDE = 'Game.dungeon = true Game.hide = { power=true, auras=true, cooldowns=true, guid=true } '
 def pull(lua, more, s=15):
@@ -119,7 +129,7 @@ check('one level apart is the same sort', pull(lua, 'Mob.level = 59') == 0 and p
 check('further apart still gets Garrote', pull(lua, 'Mob.level = 57') > 0)
 lua = start('Subtlety', HIDE); pull(lua, 'Mob.immune = true'); saved = lua.eval('RotationGodDB.sorts.day'); keep = lua.eval('(function() local s = "" for k, v in pairs(RotationGodDB.sorts.seen) do for l, n in pairs(v) do s = s .. ("[%q]={[%d]={immune=%d,bled=%d,last=%q,n=%d}}"):format(k, l, n.immune, n.bled, n.last, n.n) end end return s end)()')
 for day, want in ((saved, 0), ('2020-01-01', 1)):
-    lua = start('Subtlety', HIDE + 'RotationGodDB = { sorts = { day = "%s", n = 1, seen = { %s } } } ' % (day, keep)); got = pull(lua, 'Mob.immune = true'); check('after a reload, saved ' + day + ': ' + str(want), got == want, (got, keep))
+    lua = start('Subtlety', HIDE + 'RotationGodDB = { sorts = { day = "%s", v = 2, n = 1, seen = { %s } } } ' % (day, keep)); got = pull(lua, 'Mob.immune = true'); check('after a reload, saved ' + day + ': ' + str(want), got == want, (got, keep))
 lua = start('Subtlety', HIDE); pull(lua, 'Mob.immune = true'); lua.execute('Sim.Fire("ENCOUNTER_START")'); check('a boss of that sort still gets one try', pull(lua, 'Mob.immune = true') == 1)
 lua = start('Subtlety', HIDE); got = [pull(lua, x) for x in ('', '', 'Mob.immune = true', 'Mob.immune = true', '')]
 check('a sort where some bleed: out after the first immune one', got[0] > 0 and got[1] > 0 and got[2:] == [1, 0, 0], got)

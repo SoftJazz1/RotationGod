@@ -427,7 +427,7 @@ local isBoss, likelyBoss
 local function sorts()
     local today = date("%Y-%m-%d")
     local at = RG.class.sortsKey
-    if type(RG.db[at]) ~= "table" or RG.db[at].day ~= today or not RG.db[at].n then RG.db[at] = { day = today, n = 0, seen = {} } end
+    if type(RG.db[at]) ~= "table" or RG.db[at].day ~= today or RG.db[at].v ~= 2 then RG.db[at] = { day = today, v = 2, n = 0, seen = {} } end
     return RG.db[at].seen, RG.db[at]
 end
 local function noBleed(now)
@@ -468,12 +468,18 @@ local function count(e, what)
 end
 local heard                                         -- the game does report hits on your target
 local AVOIDED = { MISS = true, DODGE = true, PARRY = true, BLOCK = true, EVADE = true, DEFLECT = true }
+-- The game reports everybody's hits on your target. The word for your own bleed comes along with the cast (0.00s in reports),
+-- anything later is someone else's. A shot has to fly there first.
+local function soon() return RG.class.window or 0.15 end
 local function immune(now)
+    Tracker.immunes = (Tracker.immunes or 0) + 1
+    current.said = now
+    bleed, shrug = nil, nil
+    -- One of yours held on this enemy before: shielded for a moment, or not about you at all. Never for good.
+    if current.bled then current.immune, current.unsure = now + 6, nil return end
     -- It may only be shielded for a moment, so it's remembered once something else does hurt it.
     current.immune, current.unsure, current.bled = now + 15, now + 6, nil
     for key in pairs(bleeds()) do current.debuff[key] = nil end
-    bleed, shrug = nil, nil
-    Tracker.immunes = (Tracker.immunes or 0) + 1
 end
 local function sure(e, now)
     if now <= e.unsure then
@@ -485,7 +491,7 @@ local function sure(e, now)
 end
 -- The word can come just before the game reports your cast, or just after.
 local function onBleed(now)
-    if shrug and shrug.enemy == current and now - shrug.t < 0.3 then
+    if shrug and shrug.enemy == current and now - shrug.t < (RG.class.window and 0.3 or 0.15) then
         Tracker.words[#Tracker.words + 1] = { "IMMUNE just before", id = current.id ~= nil }
         immune(now)
     else
@@ -545,7 +551,7 @@ local function onHit(what, school)
     local mine = not school or school == 0 or school == (RG.class.school or 1)
     if not mine and not (RG.class.school and what == "WOUND") then return end
     if what == "IMMUNE" then
-        if bleed and bleed.enemy == current and now - bleed.t < window then immune(now) else shrug = { t = now, enemy = current } end
+        if bleed and bleed.enemy == current and now - bleed.t < soon() then immune(now) else shrug = { t = now, enemy = current } end
     elseif what == "WOUND" and current.unsure then
         sure(current, now)
     end
@@ -590,8 +596,16 @@ local function checkMiss(now)
     -- In case the game never says "immune": bleeds in a row that did nothing. Two are enough when nothing was said about a dodge.
     if bleeds()[p.key] then
         local avoided = bleed and bleed.enemy == p.enemy and bleed.avoided
-        if not missed then p.enemy.failed = 0 if (p.enemy.immune or 0) < now then count(p.enemy, "bled") end
-        elseif not avoided then
+        if not missed then
+            local e = p.enemy
+            e.failed = 0
+            -- Taken for immune, but this one did its work and the game said nothing: it isn't.
+            if (e.immune or 0) >= now and (e.said or -100) < p.t - 0.3 then
+                e.immune, e.unsure, e.counted = nil, nil, nil
+                if e.id then memo()[e.id] = nil end
+            end
+            if (e.immune or 0) < now then count(e, "bled") end
+        elseif not avoided and not p.enemy.bled then
             p.enemy.failed = (p.enemy.failed or 0) + 1
             if p.enemy.failed >= (heard and 2 or 3) and (p.enemy.immune or 0) < now then p.enemy.immune = math.huge count(p.enemy, "immune") end
         end
