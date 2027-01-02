@@ -2,7 +2,7 @@
 
 ## 0.13.3
 
-- **Rogue: Garrote always follows Ghostly Strike.** Ghostly Strike lets you use Garrote without Stealth for seven seconds. Other suggestions could come in between and let that run out, which left the boss without Garrote for 20 seconds or more. Now only Shank can come between them, when you need the energy.
+- **Rogue: Garrote always follows Ghostly Strike.** Ghostly Strike lets you use Garrote without Stealth for seven seconds. Other suggestions could come in between and let that run out, which left the boss without Garrote for up to 20 seconds. Now only Shank can come between them, when you need the energy.
 - This works at five combo points too, where Garrote used to be held back.
 - Ghostly Strike comes in the last second of the old Garrote, so nothing is cut off.
 - If Ghostly Strike or its Garrote misses, the suggestions move on.

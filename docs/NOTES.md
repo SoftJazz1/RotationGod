@@ -329,7 +329,7 @@ Not confirmed in the game:
 
 ## Garrote right after Ghostly Strike (0.13.3)
 
-From a raid log (0.13.1 and 0.13.2, Death Mark build) and its player: after Ghostly Strike came Death Mark, Rupture or Hemorrhage, and its seven seconds ran out. Three times in two fights, each with Garrote gone for 4 to 30 seconds. At five points the list refused Garrote altogether. The log shows that other abilities do not end the effect, only time and Garrote.
+From a raid log (0.13.1 and 0.13.2, Death Mark build) and its player: after Ghostly Strike came Death Mark, Rupture or Hemorrhage, and its seven seconds ran out. Twice in one fight, with Garrote gone for 4 and 20 seconds. Other gaps in that log were a Ghostly Strike that missed, which this does not change. At five points the list refused Garrote altogether. The log shows that other abilities do not end the effect, only time and Garrote.
 
 WoWSims Forever 98b4a38, same setup as "Small timings on bosses", 3000 fights, damage per second against 0.13.2 at 60 / 120 / 180 / 300 s:
 
