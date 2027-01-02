@@ -326,3 +326,19 @@ Not confirmed in the game:
 - That `IsSpellUsable` lights Hammer of Wrath only for the dying, and that Exorcism's range check is silent on other creatures.
 - That a seal stays on when judged, as the simulator has it.
 - Leveling. The simulator only knows level 60.
+
+## Garrote right after Ghostly Strike (0.13.3)
+
+From a raid log (0.13.1 and 0.13.2, Death Mark build) and its player: after Ghostly Strike came Death Mark, Rupture or Hemorrhage, and its seven seconds ran out. Three times in two fights, each with Garrote gone for 4 to 30 seconds. At five points the list refused Garrote altogether. The log shows that other abilities do not end the effect, only time and Garrote.
+
+WoWSims Forever 98b4a38, same setup as "Small timings on bosses", 3000 fights, damage per second against 0.13.2 at 60 / 120 / 180 / 300 s:
+
+| | 60 s | 120 s | 180 s | 300 s |
+|---|---|---|---|---|
+| Garrote next, Ghostly Strike at 1 s left or less, saving up to 75 energy | +2 | -4 | -5 | -6 |
+| **the same, saving up to 65** | +3 | -3 | -7 | -9 |
+| Ghostly Strike at 2 s or less | -3 | -6 | -9 | -12 |
+| at 4 s or less | -9 | -7 | -9 | -13 |
+
+- The simulator presses without delay and never loses the effect, so it can't show what the old order cost in a real fight.
+- A Garrote that missed: the game's own "usable" is only believed once it has said yes during that same effect. Not confirmed in game that it follows Ghostly Strike.

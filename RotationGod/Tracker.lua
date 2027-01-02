@@ -177,6 +177,18 @@ local function pickTarget(now)
 end
 
 ---------------------------------------------------------------------------------- reading
+-- An effect that lets another ability go, such as Garrote after Ghostly Strike. When the game allowed it and then
+-- says no for another reason than energy, the effect is used up, for instance by a Garrote that missed.
+local allowed                                       -- the one the game said yes to, by when it ends
+local function checkOpen()
+    local opens = RG.class.opens
+    local ends = opens and model.spell[opens.key] and model.buff[opens.buff] or 0
+    if ends <= model.t then return end
+    local usable, short = Ask("C_Spell.IsSpellUsable", model.spell[opens.key])
+    if usable or short then allowed = ends
+    elseif usable == false and short == false and allowed == ends then model.buff[opens.buff] = nil end
+end
+
 local function readPower(now)
     if now > model.t then Engine.Pass(model, now - model.t) end
     model.t = now
@@ -210,6 +222,7 @@ local function readPower(now)
             end
         end
     end
+    checkOpen()
     if not RG.class.points then return end
     local cp = Ask("GetComboPoints", "player", "target")
     if cp == nil then cp = Ask("UnitPower", "player", POINTS) end

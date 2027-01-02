@@ -76,16 +76,17 @@ local function eurekaNow(s)
     return s.big and Ready(s, "eureka") and (not s.known.adrenalineRush or Buff(s, "adrenalineRush") > 0 or Wait(s, "adrenalineRush") > 120)
 end
 -- The simulator saves energy for Ghostly Strike and a second Garrote when Garrote is about to end.
--- Ours: only while Ghostly Strike will be ready in time. There, it always is. On a fresh enemy it may not be.
+-- Ours: up to 65 energy, not 75, for shorter pauses (docs/NOTES.md), and only while Ghostly Strike will be ready in time. There, it always is. On a fresh enemy it may not be.
 local function saving(s)
-    return not s.noBleed and not noSetup(s) and s.known.ghostlyStrike and s.known.garrote and Debuff(s, "garrote") < 6 and Wait(s, "ghostlyStrike") <= math.max(6, Debuff(s, "garrote")) and s.energy < 75
+    return not s.noBleed and not noSetup(s) and s.known.ghostlyStrike and s.known.garrote and Debuff(s, "garrote") < 6 and Wait(s, "ghostlyStrike") <= math.max(6, Debuff(s, "garrote")) and s.energy < 65
 end
 
 local list = {
     -- Ours: open from Stealth. Sites that show the simulator's result do the same.
     { "stealth", when = function(s) return s.openStealth and not s.combat end },
     { "premeditation", big = true, early = true, when = function(s) return s.stealth and not s.combat and s.cp <= 3 end },
-    { "garrote", when = function(s) return not s.noBleed and s.cp < 5 and Debuff(s, "garrote") == 0 end },
+    -- Ours: right after Ghostly Strike, whatever else there is. Its seven seconds ran out on other things in real fights (docs/NOTES.md).
+    { "garrote", when = function(s) return not s.noBleed and (Buff(s, "ghostly") > 0 or s.cp < 5 and Debuff(s, "garrote") == 0) end },
     -- Ours: in a group only. Alone, Vanish ends the fight.
     { "vanish", big = true, when = function(s)
         if s.noBleed or noSetup(s) or not s.useVanish or not s.combat or s.stealth or not s.known.garrote or Debuff(s, "garrote") > 0 or s.t - (s.fought or s.t) < 1 then return false end
@@ -106,6 +107,8 @@ local list = {
     -- Ours: only while none of its energy is lost. The simulator says 80 or less, which is the same without Flash of Steel.
     -- With it, both cutoffs do the same damage there (docs/NOTES.md).
     { "shank", when = function(s) return s.energy - E.Cost(RG.classes.ROGUE, s, "shank") + shankEnergy(s) <= s.maxEnergy and (T(s, "bootKnife") == 0 or s.cp <= (bossMarks(s) and Debuff(s, "rupture") > 0 and 4 or 3)) end },
+    -- Ours: nothing but Shank, which gives energy, comes between Ghostly Strike and its Garrote.
+    { hold = true, when = function(s) return Buff(s, "ghostly") > 0 and s.known.garrote and not s.noBleed end },
     { "eluneLight", big = true, when = function(s) return s.known.adrenalineRush and (Ready(s, "adrenalineRush") and Buff(s, "sliceAndDice") > 0 or Wait(s, "adrenalineRush") >= 114) end },
     { "adrenalineRush", big = true, when = function(s) return Buff(s, "sliceAndDice") > 0 and (s.energy <= 50 or Buff(s, "eluneLight") > 0) end },
     { "eureka", big = true, when = function(s) return s.combat and eurekaNow(s) end },
@@ -131,7 +134,8 @@ local list = {
         -- Ours: Serrated Blades only waits for Rupture when this list would use Rupture.
         return T(s, "serratedBlades") == 0 or not (s.known.rupture and openWounds(s)) or Debuff(s, "rupture") >= 3
     end },
-    { "ghostlyStrike", when = function(s) return not noSetup(s) and s.cp < 5 and Debuff(s, "garrote") <= 4 end },
+    -- Ours: in the last second of Garrote, so the next one cuts nothing off. The simulator says four.
+    { "ghostlyStrike", when = function(s) return not noSetup(s) and s.cp < 5 and Debuff(s, "garrote") <= 1 end },
     { "hemorrhage", when = function(s) return s.useBackstab and Debuff(s, "hemorrhage") == 0 and s.cp < 5 end },
     { "backstab", when = function(s) return s.useBackstab and s.cp < 5 and Buff(s, "ghostly") == 0 end },
     { "mutilate", when = function(s) return s.cp < 5 end },
@@ -162,7 +166,7 @@ RG.classes.ROGUE = {
     debuffs = { garrote = true, rupture = true, hemorrhage = true, deathMark = true },
     bleeds = { garrote = true, rupture = true }, mechanical = true, immuneKey = "noBleed", sortsKey = "sorts",
     -- What the game calls the effects on you, when that isn't the ability itself.
-    buffIDs = { ghostly = 1329326, bootKnife = 1329285 },
+    buffIDs = { ghostly = 1329326, bootKnife = 1329285 }, opens = { buff = "ghostly", key = "garrote" },
     -- Weapon-and-talent choices the simulator leaves to its user.
     Prepare = function(s, choice)
         s.sweep = RG.db.cooldowns ~= "never" and RG.db.count and s.nearby >= 2 or false

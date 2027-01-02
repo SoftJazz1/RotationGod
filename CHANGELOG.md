@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.13.3
+
+- **Rogue: Garrote always follows Ghostly Strike.** Ghostly Strike lets you use Garrote without Stealth for seven seconds. Other suggestions could come in between and let that run out, which left the boss without Garrote for 20 seconds or more. Now only Shank can come between them, when you need the energy.
+- This works at five combo points too, where Garrote used to be held back.
+- Ghostly Strike comes in the last second of the old Garrote, so nothing is cut off.
+- If Ghostly Strike or its Garrote misses, the suggestions move on.
+
+**Known limits**
+
+- Found in a raid log. The fix itself is tested in a simulation so far, not in the game.
+- With perfect play the old order was about 4 damage per second better (0.4%). A single Garrote lost the old way costs more than that.
+
 ## 0.13.2
 
 - **Rogue, in raids and groups:** Garrote and Rupture no longer disappear halfway through a boss. The game reports everybody's hits on your target, and someone else's "immune" could be taken for yours, which wrote the boss off as immune to bleeds.

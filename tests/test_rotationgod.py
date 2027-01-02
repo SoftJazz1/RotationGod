@@ -159,6 +159,22 @@ def gap(more):
 now = gap(''); check('Ghostly Strike ready: that, not Vanish', now.startswith('GhostlyStrike') and 'Vanish' not in now, now)
 now = gap('Game.cd[14278] = { Sim.now, 20 }'); check('on cooldown: Vanish', now.startswith('Vanish'), now)
 now = gap('Game.cd[14278] = { Sim.now, 20 } Game.buffs[1329326] = Sim.now + 7'); check('its effect is up: Garrote, no Vanish', now.startswith('Garrote') and 'Vanish' not in now, now)
+# Garrote follows Ghostly Strike, always (a raid log: its seven seconds ran out on Death Mark and Hemorrhage)
+SLOW = 'function Lazy(seconds, lag) local stop, log, since, was = Sim.now + seconds, {}, 0, nil while Sim.now < stop do Sim.Wait(0.1) local f = RG.plan and RG.plan[1] local go = f and f.wait < 0.05 and f.key or nil if go ~= was then was, since = go, Sim.now end if go and Sim.now - since >= lag - 0.001 then local n = Shown():match("^%S+") local s = Spells[n] if (s.free or Game.gcd <= Sim.now) and Game.energy >= (Costs[s.id] or 0) then Press(n) log[#log + 1] = { n, Sim.now } was = nil end end end return log end'
+def after(log): return [[n for n in log[i + 1:]][:next((k for k, n in enumerate(log[i + 1:]) if n == 'Garrote'), 99) + 1] for i, x in enumerate(log) if x == 'GhostlyStrike']
+for tag, hide in (('', ''), (' (hidden)', HIDE)):
+    for lag in (0, 0.5, 1.0):
+        own = start('Subtlety', hide + 'Game.group = true ', 'worldboss'); own.execute(SLOW); n = [own.eval('L[%d][1]' % (i + 1)) for i in range(own.execute('L = Lazy(150, %s) return #L' % lag))]
+        g = after(n)[:-1]; check('Garrote after each Ghostly Strike, %ss late%s' % (lag, tag), len(g) >= 3 and all(x[-1] == 'Garrote' and set(x[:-1]) <= {'Shank'} for x in g), g)
+    own = start('Subtlety', hide + 'Game.group = true ', 'worldboss')
+    own.execute('Game.stealth = false Game.combat = true Game.cp = 4 Game.energy = 100 Game.cd[1325758] = { Sim.now, 10 } Sim.Wait(0.2) Press("GhostlyStrike") Sim.Wait(1.1)')
+    check('at five points too' + tag, own.eval('Game.cp') == 5 and own.eval('Shown()').startswith('Garrote'), own.eval('Shown()'))
+    own.execute('Game.energy = 27 Game.cd[1325758] = nil Game.cd[1329549] = { Sim.now, 90 } Sim.Wait(0.1)'); check('energy is kept for it, no Death Mark' + tag, own.eval('Shown()').startswith('Garrote'), own.eval('Shown()'))
+    own = start('Subtlety', hide + 'Game.group = true ', 'worldboss'); own.execute('Game.stealth = false Game.combat = true Game.cp = 1 Game.energy = 100 Sim.Wait(0.2) Press("GhostlyStrike", true) Game.energy = 100 Sim.Wait(1.5)')
+    check('Ghostly Strike missed: no Garrote asked for' + tag, 'Garrote' != own.eval('Shown()').split()[0], own.eval('Shown()'))
+    own = start('Subtlety', hide + 'Game.group = true C_Spell.IsSpellUsable = (function(f) return function(id) if id == 11290 and not Spells.Garrote.need() then return false, false end return f(id) end end)(C_Spell.IsSpellUsable) ', 'worldboss')
+    own.execute('Game.stealth = false Game.combat = true Game.cp = 1 Game.energy = 100 Sim.Wait(0.2) Press("GhostlyStrike") Game.energy = 100 Sim.Wait(1.1) Press("Garrote", true) Game.buffs[1329326] = nil Game.energy = 100 Sim.Wait(1.5)')
+    check('that Garrote missed: on with the rest' + tag, 'Garrote' != own.eval('Shown()').split()[0], own.eval('Shown()'))
 # Bosses are remembered by room
 ROOM = 'Game.room = "Hall" IsInInstance = function() return true, "party" end UnitIsBossMob = function() return false end GetSubZoneText = function() return Game.room end UnitExists = (function(e) return function(x) if x:find("^boss") then return false end return e(x) end end)(UnitExists) C_InstanceEncounter = nil '
 def again(room, level=60): room.execute('Game.combat = false Game.cd = {} Mob = Enemy("elite") Mob.level = %d Target(Mob) Game.stealth = true Sim.Wait(8)' % level); return 'Premeditation' in room.eval('Shown()')
